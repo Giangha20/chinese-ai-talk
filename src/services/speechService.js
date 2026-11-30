@@ -44,6 +44,7 @@ class SpeechService {
     voiceProfile = null,
     rate = 1.0,
     volume = 1.0,
+    onStart = null,
     onBoundary = null,
     onEnd = null,
     onError = null,
@@ -65,7 +66,7 @@ class SpeechService {
 
     // Only force device speech if user specifically set "device_speech"
     if (ttsMode === "device_speech") {
-      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
+      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
       return;
     }
 
@@ -90,7 +91,7 @@ class SpeechService {
           audio.src = "";
         } catch (e) {}
         this.currentAudio = null;
-        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
+        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
       }
     }, 750);
 
@@ -102,6 +103,7 @@ class SpeechService {
       hasStartedPlaying = true;
       clearTimeout(delayGuardTimer);
       this.isSpeaking = true;
+      if (onStart) onStart();
       if (onBoundary && !timerStarted) {
         timerStarted = true;
         let charIndex = 0;
@@ -135,7 +137,7 @@ class SpeechService {
       clearTimeout(delayGuardTimer);
       console.warn("Neural TTS error, falling back to Web Speech API:", err);
       if (this.highlightInterval) clearInterval(this.highlightInterval);
-      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
+      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
     };
 
     const playPromise = audio.play();
@@ -144,7 +146,7 @@ class SpeechService {
         clearTimeout(delayGuardTimer);
         console.warn("Audio autoplay blocked, falling back to Web Speech API:", playErr);
         if (this.highlightInterval) clearInterval(this.highlightInterval);
-        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
+        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
       });
     }
   }
@@ -253,9 +255,10 @@ class SpeechService {
     voiceProfile,
     rate = 1.0,
     volume = 1.0,
-    onBoundary,
-    onEnd,
-    onError
+    onStart = null,
+    onBoundary = null,
+    onEnd = null,
+    onError = null
   }) {
     if (!this.synth) {
       this.isSpeaking = false;
@@ -366,6 +369,7 @@ class SpeechService {
 
     utterance.onstart = () => {
       this.isSpeaking = true;
+      if (onStart) onStart();
     };
 
     utterance.onend = () => {

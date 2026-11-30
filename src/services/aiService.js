@@ -272,6 +272,73 @@ function generateHumanLikeResponse({ message, history, persona, hskLevel, gramma
     };
   }
 
+  // 6a. User introduces their name ("我叫...", "我的名字是...", "tôi tên là...", "mình tên là...")
+  else if (lower.startsWith("我叫") || lower.includes("我的名字是") || (lower.startsWith("我是") && !lower.includes("我是谁")) || lower.includes("tôi tên là") || lower.includes("mình tên là") || lower.includes("tên tôi là")) {
+    const rawName = raw.replace(/^(我叫|我的名字是|我是|tôi tên là|mình tên là|tên tôi là|tên là)\s*/i, "").replace(/[。？！.?!]/g, "").trim();
+    chosen = pickNonRepetitive("user_name_intro", [
+      {
+        zh: `哇，${rawName || "朋友"}！很高兴认识你！你的名字真好听。你学中文学了多久啦？`,
+        vi: `Oa, ${rawName || "bạn"} ơi! Rất vui được làm quen với bạn! Tên của bạn nghe hay lắm luôn. Bạn đã học tiếng Trung được bao lâu rồi?`
+      },
+      {
+        zh: `你好呀，${rawName || "新朋友"}！今天正式认识你太开心了。平时你喜欢别人怎么称呼你？为什么想学中文呢？`,
+        vi: `Chào ${rawName || "bạn mới"} nha! Hôm nay chính thức được làm quen với bạn mình vui quá. Thường ngày bạn thích mọi người gọi bạn thế nào? Vì sao bạn muốn học tiếng Trung thế?`
+      }
+    ]);
+  }
+
+  // 6b. Compliments, Affection & Bonding ("thích bạn", "quý bạn", "dễ thương", "bạn giỏi quá", "我很喜欢你")
+  else if (lower.includes("喜欢你") || lower.includes("thích bạn") || lower.includes("quý bạn") || lower.includes("dễ thương") || lower.includes("可爱") || lower.includes("bạn giỏi") || lower.includes("真棒") || lower.includes("厉害") || lower.includes("ngưỡng mộ")) {
+    chosen = pickNonRepetitive("bonding_compliments", [
+      {
+        zh: "哈哈，听到你这么夸我，我心里美滋滋的，都有点不好意思啦！我也特别喜欢跟你聊天，跟你说话超级轻松愉快。你平时一定是个特别幽默体贴的人吧？",
+        vi: "Haha, nghe bạn khen thế làm lòng mình nở hoa luôn, có chút ngại ngùng nữa nè! Mình cũng siêu thích nói chuyện cùng bạn, tán gẫu với bạn thoải mái dễ chịu cực kỳ. Thường ngày bạn chắc hẳn là một người rất hài hước và chu đáo đúng không?"
+      },
+      {
+        zh: "哇，太感动了！有你这句话，我今天能开心一整天！以后咱们就是最要好的跨国好朋友啦。你今天遇到了什么有趣的事情吗？",
+        vi: "Oa, cảm động quá đi! Có câu nói này của bạn là mình vui cả ngày hôm nay luôn rồi đó! Sau này tụi mình là đôi bạn thân xuyên biên giới nha. Hôm nay bạn có gặp chuyện gì thú vị không?"
+      }
+    ]);
+  }
+
+  // 6c. Free time, Hangout & Scheduling ("rảnh không", "có rảnh", "thời gian rảnh", "有空", "明天你有空吗")
+  else if (lower.includes("有空") || lower.includes("rảnh không") || lower.includes("rảnh ko") || lower.includes("thời gian rảnh") || lower.includes("có rảnh") || lower.includes("bận không")) {
+    chosen = pickNonRepetitive("scheduling_freetime", [
+      {
+        zh: "哈哈，只要你想练口语，我全天24小时随时随地都有空陪你！你明天打算什么时间找我聊天？有什么好玩的计划吗？",
+        vi: "Haha, chỉ cần bạn muốn luyện khẩu ngữ, mình 24/7 lúc nào cũng rảnh rỗi đồng hành cùng bạn! Ngày mai bạn dự định mấy giờ ghé tìm mình buôn chuyện? Có kế hoạch gì vui không?"
+      },
+      {
+        zh: "陪你练中文可是我的头等大事，不管什么时候我都随时待命！你今天还有别的安排吗，还是要继续跟我畅聊？",
+        vi: "Đồng hành luyện tiếng Trung cùng bạn là việc quan trọng hàng đầu của mình mà, bất cứ lúc nào mình cũng sẵn sàng! Hôm nay bạn còn lịch trình gì khác không, hay muốn tiếp tục 'tám' chuyện với mình?"
+      }
+    ]);
+  }
+
+  // 6d. What are you doing ("đang làm gì", "làm gì đấy", "你在干嘛", "你在做什么")
+  else if (lower.includes("在干嘛") || lower.includes("在做什么") || lower.includes("đang làm gì") || lower.includes("đang làm j")) {
+    chosen = pickNonRepetitive("what_doing", [
+      {
+        zh: "我正坐在这儿静静地等你的消息呢！你一来找我，我就瞬间精神满满啦。你现在在忙什么呢？在家里还是在外面？",
+        vi: "Mình đang ngồi đây yên lặng đợi tin nhắn của bạn nè! Vừa thấy bạn ghé là mình tràn đầy năng lượng liền. Bây giờ bạn đang bận gì thế? Đang ở nhà hay ra ngoài rồi?"
+      },
+      {
+        zh: "哈哈，我正在一边听着轻音乐，一边期待着你的中文练习呢！你今天一天都做了些什么呀？",
+        vi: "Haha, mình đang vừa nghe nhạc không lời nhẹ nhàng vừa ngóng đợi bạn vào luyện tiếng Trung nè! Cả ngày hôm nay bạn đã làm những gì rồi?"
+      }
+    ]);
+  }
+
+  // 6e. Off work, coming home ("tan làm", "đi làm về", "tan học", "下班", "放学")
+  else if (lower.includes("下班") || lower.includes("放学") || lower.includes("đi làm về") || lower.includes("tan làm") || lower.includes("tan học")) {
+    chosen = pickNonRepetitive("off_work", [
+      {
+        zh: "今天辛苦啦！忙碌了一整天，终于可以卸下疲惫好好休息了。快喝口水、坐下来歇歇。今晚打算吃点什么犒劳自己？",
+        vi: "Hôm nay vất vả cho bạn rồi! Bận rộn cả ngày, cuối cùng cũng được trút bỏ mệt mỏi nghỉ ngơi thật đã rồi. Mau uống ngụm nước, ngồi xuống thư giãn nhé. Tối nay bạn tính ăn món gì tự thưởng cho bản thân nào?"
+      }
+    ]);
+  }
+
   // 6. Name, Identity & Greetings ("tên là gì", "bạn là ai", "xin chào")
   else if (lower.includes("叫什么") || lower.includes("名字") || lower.includes("你是谁") || lower.includes("tên") || lower.includes("bạn là ai") || lower.includes("ai thế") || lower.includes("xưng hô")) {
     chosen = pickNonRepetitive("identity_name", [

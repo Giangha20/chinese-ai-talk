@@ -40,8 +40,20 @@ export default function VoiceChatRoom({
   const [lastErrorCorrection, setLastErrorCorrection] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
   const [voiceGenderFilter, setVoiceGenderFilter] = useState("all");
+  const [isContinuousMode, setIsContinuousMode] = useState(true);
 
+  const isContinuousActiveRef = useRef(false);
+  const continuousTimerRef = useRef(null);
   const chatScrollRef = useRef(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+      speechService.stopSpeaking();
+      speechService.stopListening();
+    };
+  }, []);
 
   // Detect mobile width
   useEffect(() => {
@@ -77,42 +89,10 @@ export default function VoiceChatRoom({
     }
   }, [messages, currentInterim, lastErrorCorrection]);
 
-  // Handle Play AI Speech with current Neural Voice
-  const playSpeech = (text) => {
-    setOrbState("speaking");
-    speechService.speak({
-      text,
-      voiceProfile: currentVoice,
-      rate: speechRate,
-      volume: (settings?.volume || 100) / 100,
-      onBoundary: (charIndex) => {
-        setHighlightCharIdx(charIndex);
-      },
-      onEnd: () => {
-        setOrbState("idle");
-        setHighlightCharIdx(-1);
-      },
-      onError: () => {
-        setOrbState("idle");
-        setHighlightCharIdx(-1);
-      }
-    });
-  };
-
-  // Toggle Microphone
-  const handleToggleMic = () => {
-    if (orbState === "speaking") {
-      speechService.stopSpeaking();
-      setOrbState("idle");
-      return;
-    }
-
-    if (orbState === "listening") {
-      speechService.stopListening();
-      setOrbState("idle");
-      return;
-    }
-
+  // Start Continuous Voice Listening (Microphone)
+  const startContinuousListening = () => {
+    if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+    speechService.stopSpeaking();
     setOrbState("listening");
     setCurrentInterim("");
 
@@ -121,11 +101,11 @@ export default function VoiceChatRoom({
       onResult: ({ interim, final }) => {
         setCurrentInterim(interim || final);
         if (final) {
-          handleUserSubmitted(final);
+          handleUserSubmitted(final, true);
         }
       },
       onError: (err) => {
-        console.warn("STT Error:", err);
+        console.warn("STT Continuous Error:", err);
         setOrbState("idle");
       },
       onEnd: () => {
@@ -136,9 +116,80 @@ export default function VoiceChatRoom({
     });
   };
 
+  // Handle Play AI Speech with current Neural Voice & Synchronized Callbacks
+  const playSpeech = (text, callbacks = {}) => {
+    if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+
+    speechService.speak({
+      text,
+      voiceProfile: currentVoice,
+      rate: speechRate,
+      volume: (settings?.volume || 100) / 100,
+      onStart: () => {
+        setOrbState("speaking");
+        if (callbacks.onStart) callbacks.onStart();
+      },
+      onBoundary: (charIndex) => {
+        setHighlightCharIdx(charIndex);
+      },
+      onEnd: () => {
+        setHighlightCharIdx(-1);
+        if (callbacks.onEnd) {
+          callbacks.onEnd();
+        }
+
+        // Continuous 2-way conversation: Auto-listen after AI stops speaking (350ms pause)
+        if (isContinuousMode && isContinuousActiveRef.current) {
+          setOrbState("idle");
+          continuousTimerRef.current = setTimeout(() => {
+            if (isContinuousActiveRef.current) {
+              startContinuousListening();
+            }
+          }, 350);
+        } else {
+          setOrbState("idle");
+        }
+      },
+      onError: () => {
+        setOrbState("idle");
+        setHighlightCharIdx(-1);
+        if (callbacks.onStart) callbacks.onStart();
+      }
+    });
+  };
+
+  // Toggle Microphone (Supports Voice Interruption & Continuous Hands-free Mode)
+  const handleToggleMic = () => {
+    if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+
+    // 1. If AI is speaking -> Tap mic to immediately INTERRUPT AI and start speaking!
+    if (orbState === "speaking") {
+      speechService.stopSpeaking();
+      isContinuousActiveRef.current = true;
+      startContinuousListening();
+      return;
+    }
+
+    // 2. If listening -> Tap mic to pause
+    if (orbState === "listening") {
+      isContinuousActiveRef.current = false;
+      speechService.stopListening();
+      setOrbState("idle");
+      return;
+    }
+
+    // 3. Start voice conversation
+    isContinuousActiveRef.current = true;
+    startContinuousListening();
+  };
+
   // Submit User Message (either from Voice STT or Text Input)
-  const handleUserSubmitted = async (userText) => {
+  const handleUserSubmitted = async (userText, fromVoice = false) => {
     if (!userText || !userText.trim()) return;
+
+    if (fromVoice) {
+      isContinuousActiveRef.current = true;
+    }
 
     speechService.stopListening();
     setOrbState("thinking");
@@ -177,11 +228,6 @@ export default function VoiceChatRoom({
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
 
-      setMessages(prev => [...prev, aiMsg]);
-      if (response.errorCorrection) {
-        setLastErrorCorrection(response.errorCorrection);
-      }
-
       // Record real progress session!
       progressService.recordSession({
         minutes: 2,
@@ -190,8 +236,30 @@ export default function VoiceChatRoom({
         summary: `Hội thoại với ${currentPersona.name.split(" ")[0]}`
       });
 
-      // Play neural TTS
-      playSpeech(response.zh);
+      // Synchronize subtitle appearance with voice playback:
+      // The subtitle ONLY renders when the AI's voice actually starts emitting sound!
+      let hasRevealed = false;
+      const revealSubtitle = () => {
+        if (!hasRevealed) {
+          hasRevealed = true;
+          setMessages(prev => [...prev, aiMsg]);
+          if (response.errorCorrection) {
+            setLastErrorCorrection(response.errorCorrection);
+          }
+          setOrbState("speaking");
+        }
+      };
+
+      // Safety timeout guard (500ms): in case browser audio autoplay blocks or lags
+      const safetyTimer = setTimeout(revealSubtitle, 500);
+
+      // Play neural TTS with onStart synchronization hook
+      playSpeech(response.zh, {
+        onStart: () => {
+          clearTimeout(safetyTimer);
+          revealSubtitle();
+        }
+      });
     } catch (err) {
       console.error("AI Error:", err);
       setOrbState("idle");
@@ -201,7 +269,7 @@ export default function VoiceChatRoom({
   const handleSendText = (e) => {
     e.preventDefault();
     if (!inputText.trim()) return;
-    handleUserSubmitted(inputText.trim());
+    handleUserSubmitted(inputText.trim(), false);
   };
 
   const handleNewChat = () => {
@@ -296,6 +364,28 @@ export default function VoiceChatRoom({
           )}
         </div>
 
+        {/* Continuous Hands-Free Call Mode Toggle Pill */}
+        <button
+          onClick={() => {
+            const nextMode = !isContinuousMode;
+            setIsContinuousMode(nextMode);
+            if (!nextMode) {
+              isContinuousActiveRef.current = false;
+              if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+            }
+          }}
+          className={`flex items-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-semibold transition-all active:scale-95 border shrink-0 ${
+            isContinuousMode
+              ? "bg-purple-900/40 border-purple-500/50 text-purple-200 shadow-sm shadow-purple-500/20"
+              : "glass-pill border-white/10 text-slate-400 hover:text-white"
+          }`}
+          title="Bật/Tắt chế độ hội thoại liên tục 2 chiều (AI tự động lắng nghe sau khi nói xong)"
+        >
+          <span className={`w-2 h-2 rounded-full ${isContinuousMode ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
+          <span className="hidden sm:inline">Hội thoại rảnh tay</span>
+          <span className="sm:hidden">Rảnh tay</span>
+        </button>
+
         {/* Voice & Speed Pill */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Speed Selector */}
@@ -368,24 +458,26 @@ export default function VoiceChatRoom({
           {orbState === "listening" && (
             <div className="flex items-center gap-1.5 text-blue-400 text-xs sm:text-sm font-semibold animate-pulse">
               <span className="w-2 h-2 rounded-full bg-blue-400" />
-              Đang nghe giọng bạn nói...
+              AI đang lắng nghe bạn... Hãy nói tiếng Trung
             </div>
           )}
           {orbState === "thinking" && (
             <div className="flex items-center gap-1.5 text-purple-400 text-xs sm:text-sm font-semibold">
               <Sparkles className="w-3.5 h-3.5 animate-spin text-purple-300" />
-              AI đang suy nghĩ và chuẩn bị câu trả lời...
+              AI đang suy nghĩ và chuẩn bị giọng nói...
             </div>
           )}
           {orbState === "speaking" && (
             <div className="flex items-center gap-1.5 text-emerald-400 text-xs sm:text-sm font-semibold">
               <Volume2 className="w-3.5 h-3.5 animate-bounce" />
-              AI đang nói giọng {currentVoice.name.split(" ")[0]}...
+              AI đang nói ({currentVoice.name.split(" ")[0]}) • Chạm để ngắt lời
             </div>
           )}
           {orbState === "idle" && (
             <div className="text-slate-400 text-[11px] sm:text-xs font-medium">
-              Nói qua micro hoặc gõ tin nhắn văn bản bên dưới
+              {isContinuousMode 
+                ? "🎙️ Chế độ rảnh tay đang bật: Chạm quả cầu hoặc micro để trò chuyện liên tục"
+                : "Bấm micro hoặc gõ tin nhắn văn bản bên dưới"}
             </div>
           )}
         </div>
