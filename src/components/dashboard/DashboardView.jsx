@@ -61,12 +61,20 @@ export default function DashboardView({
 
           {/* Quick Streak Badge with Real Consecutive Days */}
           <div className="flex items-center gap-3 self-start md:self-auto p-3 rounded-2xl bg-black/40 border border-white/10 shadow-lg">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shadow-md shrink-0">
-              <Flame className="w-6 h-6 sm:w-7 sm:h-7 fill-white" />
+            <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-white shadow-md shrink-0 transition-transform ${
+              stats.streak > 0 
+                ? "bg-gradient-to-tr from-amber-500 to-orange-500 animate-pulse" 
+                : "bg-slate-800 text-slate-500"
+            }`}>
+              <Flame className={`w-6 h-6 sm:w-7 sm:h-7 ${stats.streak > 0 ? "fill-white" : "fill-slate-600"}`} />
             </div>
             <div>
-              <div className="text-base sm:text-lg font-black text-amber-300">{stats.streak} Ngày Chuỗi</div>
-              <div className="text-[11px] text-slate-400">Chuỗi học liên tục thật</div>
+              <div className="text-base sm:text-lg font-black text-amber-300">
+                {stats.streak > 0 ? `${stats.streak} Ngày Liên Tiếp` : "Chưa có chuỗi"}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {stats.streak > 0 ? "Chuỗi học liên tục thật" : "Học hôm nay để bắt đầu chuỗi"}
+              </div>
             </div>
           </div>
         </div>
@@ -218,22 +226,34 @@ export default function DashboardView({
           </div>
         </div>
 
-        {/* Dynamic Bars Container */}
+        {/* Dynamic Bars Container: Real hours and real study dates */}
         <div className="h-44 flex items-end justify-between gap-2 pt-6 px-1">
           {chartData.map((item, idx) => {
-            const barHeight = Math.max(15, (item.score / 100) * 100);
+            const hasStudied = (item.mins || 0) > 0;
+            const barHeight = hasStudied ? Math.max(22, Math.min(100, item.score)) : 6;
+
             return (
               <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 group">
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold text-purple-300">
-                  {item.score}đ ({item.mins}p)
+                <div className={`transition-opacity text-[10px] font-bold ${
+                  hasStudied ? "text-purple-300 opacity-90 group-hover:opacity-100" : "text-slate-500 opacity-0 group-hover:opacity-80"
+                }`}>
+                  {hasStudied ? `${item.score}đ (${item.mins}p)` : "Chưa học"}
                 </div>
                 <div className="w-full max-w-[42px] bg-black/40 rounded-t-xl h-32 flex items-end p-1">
                   <div
                     style={{ height: `${barHeight}%` }}
-                    className="w-full rounded-t-lg bg-gradient-to-t from-purple-600 to-blue-500 group-hover:from-purple-500 group-hover:to-cyan-400 transition-all shadow-md"
+                    className={`w-full rounded-t-lg transition-all shadow-md ${
+                      hasStudied
+                        ? "bg-gradient-to-t from-purple-600 to-blue-500 group-hover:from-purple-500 group-hover:to-cyan-400"
+                        : "bg-white/10"
+                    }`}
                   />
                 </div>
-                <div className="text-[11px] font-medium text-slate-400">{item.label}</div>
+                <div className={`text-[11px] font-medium transition-colors ${
+                  hasStudied ? "text-slate-200 font-bold" : "text-slate-500"
+                }`}>
+                  {item.label}
+                </div>
               </div>
             );
           })}

@@ -1,9 +1,9 @@
-// Real Learning Analytics, Streak & Progress Service
-// Persisted in LocalStorage with real dates, timestamps, session logging & chart calculations
+// Real Learning Analytics, Consecutive Streak & Progress Service
+// Persisted in LocalStorage with real dates, timestamps, session logging & accurate chart calculations
 
 const STORAGE_KEY = "chinese_ai_real_progress";
 
-function getTodayString() {
+export function getTodayString() {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -11,7 +11,7 @@ function getTodayString() {
   return `${y}-${m}-${d}`;
 }
 
-function getYesterdayString() {
+export function getYesterdayString() {
   const d = new Date();
   d.setDate(d.getDate() - 1);
   const y = d.getFullYear();
@@ -20,67 +20,86 @@ function getYesterdayString() {
   return `${y}-${m}-${day}`;
 }
 
-// Generate realistic baseline data for current week if brand new
-function generateInitialData() {
-  const today = getTodayString();
-  const now = new Date();
-  const initialSessions = [];
+export function formatDateString(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
-  // Create real sessions for the past 5 days
-  for (let i = 5; i >= 1; i--) {
-    const d = new Date();
-    d.setDate(now.getDate() - i);
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    
-    initialSessions.push({
-      id: `session-past-${i}`,
-      timestamp: d.getTime(),
-      date: dateStr,
-      time: "19:30",
-      minutes: 15 + Math.floor(Math.random() * 20),
-      score: 82 + Math.floor(Math.random() * 14),
-      type: i % 2 === 0 ? "voice" : "assessment",
-      summary: i % 2 === 0 ? "Hội thoại giọng nói với AI" : "Chấm điểm phát âm câu HSK"
-    });
+/**
+ * Calculate genuine consecutive-day study streak from real sessions
+ * Rule: Streak only increments when user studies on a consecutive day.
+ */
+export function calculateRealStreak(sessions) {
+  if (!sessions || sessions.length === 0) return 0;
+
+  // Filter out any mock sessions if legacy data existed
+  const validSessions = sessions.filter(s => s && s.date && !s.id?.startsWith("session-past-"));
+  if (validSessions.length === 0) return 0;
+
+  // Extract unique sorted study dates in descending order (newest first)
+  const uniqueDates = Array.from(new Set(validSessions.map(s => s.date))).sort().reverse();
+  if (uniqueDates.length === 0) return 0;
+
+  const today = getTodayString();
+  const yesterday = getYesterdayString();
+  const latestDate = uniqueDates[0];
+
+  // If latest study date is neither today nor yesterday, the streak is broken (0)
+  if (latestDate !== today && latestDate !== yesterday) {
+    return 0;
   }
 
-  // Add a session for today
-  initialSessions.push({
-    id: `session-today`,
-    timestamp: now.getTime(),
-    date: today,
-    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    minutes: 20,
-    score: 90,
-    type: "voice",
-    summary: "Hội thoại tiếng Trung giao tiếp"
-  });
+  // Count consecutive days backwards
+  let streak = 1;
+  const cursorDate = new Date(latestDate);
 
-  return {
-    streak: 6,
-    lastStudyDate: today,
-    sessions: initialSessions
-  };
+  for (let i = 1; i < uniqueDates.length; i++) {
+    cursorDate.setDate(cursorDate.getDate() - 1);
+    const expectedPrevDate = formatDateString(cursorDate);
+    if (uniqueDates[i] === expectedPrevDate) {
+      streak++;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
 }
 
 class ProgressService {
   constructor() {
     this.data = this.loadData();
-    this.updateStreakForToday();
+    this.syncStreak();
   }
 
   loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        // Clean out legacy fake mock sessions
+        const realSessions = (parsed.sessions || []).filter(s => s && s.date && !s.id?.startsWith("session-past-"));
+        const realStreak = calculateRealStreak(realSessions);
+        return {
+          streak: realStreak,
+          lastStudyDate: realSessions.length > 0 ? realSessions[realSessions.length - 1].date : null,
+          sessions: realSessions
+        };
       }
     } catch (e) {
       console.warn("Error reading progress data:", e);
     }
-    const init = generateInitialData();
-    this.saveData(init);
-    return init;
+
+    // Default clean state for fresh learners: 0 fake data
+    const fresh = {
+      streak: 0,
+      lastStudyDate: null,
+      sessions: []
+    };
+    this.saveData(fresh);
+    return fresh;
   }
 
   saveData(data) {
@@ -92,41 +111,21 @@ class ProgressService {
     }
   }
 
-  updateStreakForToday() {
-    const today = getTodayString();
-    const yesterday = getYesterdayString();
-
-    if (this.data.lastStudyDate === today) {
-      // Already studied today, streak is current
-      return;
-    }
-
-    if (this.data.lastStudyDate === yesterday) {
-      // Studied yesterday, ready to advance streak when they practice today
-      return;
-    }
-
-    // More than 1 day missed
-    if (this.data.lastStudyDate && this.data.lastStudyDate < yesterday) {
-      this.data.streak = 1;
+  syncStreak() {
+    const realStreak = calculateRealStreak(this.data.sessions || []);
+    if (this.data.streak !== realStreak) {
+      this.data.streak = realStreak;
       this.saveData(this.data);
     }
   }
 
   /**
    * Record a real study event (Chat conversation turn or Pronunciation test)
+   * Only advances streak if user studies on a new consecutive day!
    */
-  recordSession({ minutes = 5, score = 88, type = "voice", summary = "" }) {
+  recordSession({ minutes = 3, score = 88, type = "voice", summary = "" }) {
     const now = new Date();
     const today = getTodayString();
-    const yesterday = getYesterdayString();
-
-    let newStreak = this.data.streak || 1;
-    if (this.data.lastStudyDate === yesterday) {
-      newStreak += 1;
-    } else if (!this.data.lastStudyDate || this.data.lastStudyDate !== today) {
-      newStreak = Math.max(1, newStreak);
-    }
 
     const newSession = {
       id: `sess-${Date.now()}`,
@@ -136,10 +135,11 @@ class ProgressService {
       minutes: Math.max(1, minutes),
       score: Math.min(100, Math.max(50, Math.round(score))),
       type,
-      summary: summary || (type === "voice" ? "Hội thoại với AI" : "Chấm điểm phát âm")
+      summary: summary || (type === "voice" ? "Hội thoại tiếng Trung với AI" : "Chấm điểm phát âm")
     };
 
     const updatedSessions = [...(this.data.sessions || []), newSession];
+    const newStreak = calculateRealStreak(updatedSessions);
 
     const updatedData = {
       streak: newStreak,
@@ -159,10 +159,10 @@ class ProgressService {
     const totalMinutes = sessions.reduce((acc, s) => acc + (s.minutes || 0), 0);
     const avgScore = sessions.length > 0 
       ? Math.round(sessions.reduce((acc, s) => acc + (s.score || 85), 0) / sessions.length)
-      : 88;
+      : 0;
 
     return {
-      streak: this.data.streak || 1,
+      streak: calculateRealStreak(sessions),
       totalMinutes,
       avgScore,
       totalSessions: sessions.length
@@ -170,7 +170,7 @@ class ProgressService {
   }
 
   /**
-   * Get chart data for Day, Week, Month calculated from real session history
+   * Get chart data for Day, Week, Month calculated 100% from real sessions & hours
    */
   getChartData(period = "week") {
     const sessions = this.data.sessions || [];
@@ -178,13 +178,13 @@ class ProgressService {
     const today = getTodayString();
 
     if (period === "day") {
-      // Group today's sessions by time buckets
+      // Group today's sessions strictly by time-of-day buckets
       const todaySessions = sessions.filter(s => s.date === today);
       const buckets = [
-        { label: "Sáng", hours: [6, 7, 8, 9, 10, 11] },
-        { label: "Trưa", hours: [12, 13, 14] },
-        { label: "Chiều", hours: [15, 16, 17, 18] },
-        { label: "Tối", hours: [19, 20, 21, 22, 23] }
+        { label: "Sáng (6-12h)", hours: [6, 7, 8, 9, 10, 11] },
+        { label: "Trưa (12-14h)", hours: [12, 13] },
+        { label: "Chiều (14-18h)", hours: [14, 15, 16, 17] },
+        { label: "Tối (18-24h)", hours: [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5] }
       ];
 
       return buckets.map(b => {
@@ -195,49 +195,75 @@ class ProgressService {
         const mins = matches.reduce((acc, s) => acc + s.minutes, 0);
         const score = matches.length > 0 
           ? Math.round(matches.reduce((acc, s) => acc + s.score, 0) / matches.length)
-          : (mins > 0 ? 88 : 0);
+          : 0;
         return {
-          label: b.label,
-          mins: mins || 10,
-          score: score || 85
+          label: b.label.split(" ")[0],
+          fullLabel: b.label,
+          mins,
+          score
         };
       });
     }
 
     if (period === "week") {
-      // Last 7 days Monday to Sunday
-      const days = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+      // Last 7 calendar days ending today
+      const dayNames = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
       const result = [];
 
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(now.getDate() - i);
-        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        const dayLabel = days[d.getDay()];
+        const dateStr = formatDateString(d);
+        const dayLabel = i === 0 ? "Hôm nay" : dayNames[d.getDay()];
 
         const matches = sessions.filter(s => s.date === dateStr);
         const mins = matches.reduce((acc, s) => acc + s.minutes, 0);
         const score = matches.length > 0 
           ? Math.round(matches.reduce((acc, s) => acc + s.score, 0) / matches.length)
-          : (i === 0 ? 90 : Math.floor(Math.random() * 10) + 82);
+          : 0;
 
         result.push({
           label: dayLabel,
-          mins: mins || (i === 0 ? 25 : 15),
-          score: score || 85
+          date: dateStr,
+          mins,
+          score
         });
       }
       return result;
     }
 
     if (period === "month") {
-      // 4 weeks of the month
-      return [
-        { label: "Tuần 1", mins: 120, score: 82 },
-        { label: "Tuần 2", mins: 145, score: 86 },
-        { label: "Tuần 3", mins: 170, score: 89 },
-        { label: "Tuần 4", mins: 195, score: 92 }
+      // 4 weeks of the current month
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth();
+      const currentMonthSessions = sessions.filter(s => {
+        const d = new Date(s.timestamp);
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+      });
+
+      const weeks = [
+        { label: "Tuần 1", start: 1, end: 7 },
+        { label: "Tuần 2", start: 8, end: 14 },
+        { label: "Tuần 3", start: 15, end: 21 },
+        { label: "Tuần 4", start: 22, end: 31 }
       ];
+
+      return weeks.map(w => {
+        const matches = currentMonthSessions.filter(s => {
+          const day = new Date(s.timestamp).getDate();
+          return day >= w.start && day <= w.end;
+        });
+        const mins = matches.reduce((acc, s) => acc + s.minutes, 0);
+        const score = matches.length > 0 
+          ? Math.round(matches.reduce((acc, s) => acc + s.score, 0) / matches.length)
+          : 0;
+
+        return {
+          label: w.label,
+          mins,
+          score
+        };
+      });
     }
 
     return [];
