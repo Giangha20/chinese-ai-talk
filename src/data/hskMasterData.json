@@ -1,0 +1,4720 @@
+{
+  "hskSentences": {
+    "hsk1": [
+      {
+        "id": "tr_hsk1_01",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là vợ của tôi.",
+        "zh": "那是我的妻子。",
+        "pinyin": "Nà shì wǒ de qīzi."
+      },
+      {
+        "id": "tr_hsk1_02",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là mẹ của Tiểu Vương.",
+        "zh": "这是小王的妈妈。",
+        "pinyin": "Zhè shì Xiǎo Wáng de māma."
+      },
+      {
+        "id": "tr_hsk1_03",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là bố của Tiểu Lý.",
+        "zh": "那是小李的爸爸。",
+        "pinyin": "Nà shì Xiǎo Lǐ de bàba."
+      },
+      {
+        "id": "tr_hsk1_04",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là anh trai của Tiểu Hoa.",
+        "zh": "这是小花的哥哥。",
+        "pinyin": "Zhè shì Xiǎo Huā de gēge."
+      },
+      {
+        "id": "tr_hsk1_05",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là chị gái của Tiểu Lan.",
+        "zh": "那是小兰的姐姐。",
+        "pinyin": "Nà shì Xiǎo Lán de jiějie."
+      },
+      {
+        "id": "tr_hsk1_06",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là em trai của A Minh.",
+        "zh": "这是阿明的弟弟。",
+        "pinyin": "Zhè shì Ā Míng de dìdi."
+      },
+      {
+        "id": "tr_hsk1_07",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là em gái của Tiểu Hồng.",
+        "zh": "那是小红的妹妹。",
+        "pinyin": "Nà shì Xiǎo Hóng de mèimei."
+      },
+      {
+        "id": "tr_hsk1_08",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là ông nội của David.",
+        "zh": "这是大卫的爷爷。",
+        "pinyin": "Zhè shì Dàwèi de yéye."
+      },
+      {
+        "id": "tr_hsk1_09",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là bà nội của Mary.",
+        "zh": "那是玛丽的奶奶。",
+        "pinyin": "Nà shì Mǎlì de nǎinai."
+      },
+      {
+        "id": "tr_hsk1_10",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là con trai của Lan Anh.",
+        "zh": "这是兰英的儿子。",
+        "pinyin": "Zhè shì Lányīng de érzi."
+      },
+      {
+        "id": "tr_hsk1_11",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là con gái của Tuyết Anh.",
+        "zh": "那是雪英的女儿。",
+        "pinyin": "Nà shì Xuěyīng de nǚ’ér."
+      },
+      {
+        "id": "tr_hsk1_12",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là mẹ chồng của chị gái tôi.",
+        "zh": "这是我姐姐的婆婆。",
+        "pinyin": "Zhè shì wǒ jiějie de pópo."
+      },
+      {
+        "id": "tr_hsk1_13",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là anh rể của tôi.",
+        "zh": "那是我的姐夫。",
+        "pinyin": "Nà shì wǒ de jiěfu."
+      },
+      {
+        "id": "tr_hsk1_14",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đây là chồng của tôi.",
+        "zh": "这是我的老公。",
+        "pinyin": "Zhè shì wǒ de lǎogōng."
+      },
+      {
+        "id": "tr_hsk1_15",
+        "hsk": 1,
+        "topic": "Thành viên gia đình",
+        "structure": "",
+        "vi": "Đó là bố chồng của Tiểu Lan.",
+        "zh": "那是小兰的公公。",
+        "pinyin": "Nà shì Xiǎo Lán de gōnggong."
+      },
+      {
+        "id": "tr_hsk1_16",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Tôi là người Việt Nam.",
+        "zh": "我是越南人。",
+        "pinyin": "Wǒ shì Yuènán rén."
+      },
+      {
+        "id": "tr_hsk1_17",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Anh ấy là người Nga.",
+        "zh": "他是俄罗斯人。",
+        "pinyin": "Tā shì Éluósī rén."
+      },
+      {
+        "id": "tr_hsk1_18",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Anh họ của tôi là người Trung Quốc.",
+        "zh": "我的表哥是中国人。",
+        "pinyin": "Wǒ de biǎogē shì Zhōngguó rén."
+      },
+      {
+        "id": "tr_hsk1_19",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Vị hôn thê của anh ấy là người Mỹ.",
+        "zh": "他的未婚妻是美国人。",
+        "pinyin": "Tā de wèihūnqī shì Měiguó rén."
+      },
+      {
+        "id": "tr_hsk1_20",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Vợ của anh ấy là người Hàn Quốc.",
+        "zh": "他老婆是韩国人。",
+        "pinyin": "Tā lǎopo shì Hánguó rén."
+      },
+      {
+        "id": "tr_hsk1_21",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Bạn cùng phòng của Lệ Lệ là người Đức.",
+        "zh": "丽丽的室友是德国人。",
+        "pinyin": "Lìli de shìyǒu shì Déguó rén."
+      },
+      {
+        "id": "tr_hsk1_22",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Anh rể của Lan Anh là người Philippines.",
+        "zh": "兰英的姐夫是菲律宾人。",
+        "pinyin": "Lányīng de jiěfu shì Fēilǜbīn rén."
+      },
+      {
+        "id": "tr_hsk1_23",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Bạn học của tôi là người Anh.",
+        "zh": "我的同学是英国人。",
+        "pinyin": "Wǒ de tóngxué shì Yīngguó rén."
+      },
+      {
+        "id": "tr_hsk1_24",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Chị dâu của Tiểu Hoa là người Malaysia.",
+        "zh": "小花的嫂子是马来西亚人。",
+        "pinyin": "Xiǎohuā de sǎozi shì Mǎláixīyà rén."
+      },
+      {
+        "id": "tr_hsk1_25",
+        "hsk": 1,
+        "topic": "Quốc tịch",
+        "structure": "",
+        "vi": "Bạn trai của Mary là người Pháp.",
+        "zh": "玛丽的男朋友是法国人。",
+        "pinyin": "Mǎlì de nánpéngyou shì Fǎguó rén."
+      },
+      {
+        "id": "tr_hsk1_26",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Tôi đến từ Trung Quốc.",
+        "zh": "我来自中国。",
+        "pinyin": "Wǒ láizì Zhōngguó."
+      },
+      {
+        "id": "tr_hsk1_27",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Anh ấy đến từ Việt Nam.",
+        "zh": "他来自越南。",
+        "pinyin": "Tā láizì Yuènán."
+      },
+      {
+        "id": "tr_hsk1_28",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Tiểu An đến từ Bắc Kinh.",
+        "zh": "小安来自北京。",
+        "pinyin": "Xiǎo Ān láizì Běijīng."
+      },
+      {
+        "id": "tr_hsk1_29",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Tiểu Vương đến từ Nhật Bản.",
+        "zh": "小王来自日本。",
+        "pinyin": "Xiǎo Wáng láizì Rìběn."
+      },
+      {
+        "id": "tr_hsk1_30",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Người đó đến từ Đà Nẵng.",
+        "zh": "那个人来自岘港。",
+        "pinyin": "Nà ge rén láizì Xiàngǎng."
+      },
+      {
+        "id": "tr_hsk1_31",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Bạn thân của tôi đến từ Thái Lan.",
+        "zh": "我的闺蜜来自泰国。",
+        "pinyin": "Wǒ de guīmì láizì Tàiguó."
+      },
+      {
+        "id": "tr_hsk1_32",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Chồng của cô ấy đến từ Đức.",
+        "zh": "她的老公来自德国。",
+        "pinyin": "Tā de lǎogōng láizì Déguó."
+      },
+      {
+        "id": "tr_hsk1_33",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Anh họ của tôi đến từ Hàn Quốc.",
+        "zh": "我的表哥来自韩国。",
+        "pinyin": "Wǒ de biǎogē láizì Hánguó."
+      },
+      {
+        "id": "tr_hsk1_34",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Ba người này đến từ Anh.",
+        "zh": "这三个人来自英国。",
+        "pinyin": "Zhè sān ge rén láizì Yīngguó."
+      },
+      {
+        "id": "tr_hsk1_35",
+        "hsk": 1,
+        "topic": "Quê quán",
+        "structure": "",
+        "vi": "Giáo viên của họ đến từ Mỹ.",
+        "zh": "他们的老师来自美国。",
+        "pinyin": "Tāmen de lǎoshī láizì Měiguó."
+      },
+      {
+        "id": "tr_hsk1_36",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Anh ấy là bác sĩ ngoại khoa.",
+        "zh": "他是外科医生。",
+        "pinyin": "Tā shì wàikē yīshēng."
+      },
+      {
+        "id": "tr_hsk1_37",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Tôi là giáo viên tiếng Trung.",
+        "zh": "我是汉语老师。",
+        "pinyin": "Wǒ shì Hànyǔ lǎoshī."
+      },
+      {
+        "id": "tr_hsk1_38",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Bố tôi là cảnh sát.",
+        "zh": "我爸爸是警察。",
+        "pinyin": "Wǒ bàba shì jǐngchá."
+      },
+      {
+        "id": "tr_hsk1_39",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Anh trai tôi là nhà thiết kế.",
+        "zh": "我哥哥是设计师。",
+        "pinyin": "Wǒ gēge shì shèjìshī."
+      },
+      {
+        "id": "tr_hsk1_40",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Anh rể tôi là luật sư.",
+        "zh": "我姐夫是律师。",
+        "pinyin": "Wǒ jiěfu shì lǜshī."
+      },
+      {
+        "id": "tr_hsk1_41",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Mẹ của anh ấy là nông dân.",
+        "zh": "他妈妈是农民。",
+        "pinyin": "Tā māma shì nóngmín."
+      },
+      {
+        "id": "tr_hsk1_42",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Em trai của anh ấy là kỹ sư.",
+        "zh": "他弟弟是工程师。",
+        "pinyin": "Tā dìdi shì gōngchéngshī."
+      },
+      {
+        "id": "tr_hsk1_43",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "David là công nhân xây dựng.",
+        "zh": "大卫是建筑工人。",
+        "pinyin": "Dàwèi shì jiànzhù gōngrén."
+      },
+      {
+        "id": "tr_hsk1_44",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Em gái tôi là sinh viên.",
+        "zh": "我妹妹是大学生。",
+        "pinyin": "Wǒ mèimei shì dàxuéshēng."
+      },
+      {
+        "id": "tr_hsk1_45",
+        "hsk": 1,
+        "topic": "Công việc & Nghề nghiệp",
+        "structure": "",
+        "vi": "Vợ tôi là hướng dẫn viên du lịch tiếng Trung.",
+        "zh": "我老婆是中文导游。",
+        "pinyin": "Wǒ lǎopo shì Zhōngwén dǎoyóu."
+      },
+      {
+        "id": "tr_hsk1_46",
+        "hsk": 1,
+        "topic": "Lượng từ cơ bản",
+        "structure": "",
+        "vi": "Tôi có một quyển sách.",
+        "zh": "我有一本书。",
+        "pinyin": "Wǒ yǒu yì běn shū."
+      },
+      {
+        "id": "tr_hsk1_47",
+        "hsk": 1,
+        "topic": "Lượng từ cơ bản",
+        "structure": "",
+        "vi": "Em gái tôi có ba cây bút.",
+        "zh": "我妹妹有三支笔。",
+        "pinyin": "Wǒ mèimei yǒu sān zhī bǐ."
+      },
+      {
+        "id": "tr_hsk1_48",
+        "hsk": 1,
+        "topic": "Lượng từ cơ bản",
+        "structure": "",
+        "vi": "Chị gái tôi có bốn chiếc xe.",
+        "zh": "我姐姐有四辆车。",
+        "pinyin": "Wǒ jiějie yǒu sì liàng chē."
+      },
+      {
+        "id": "tr_hsk1_49",
+        "hsk": 1,
+        "topic": "Lượng từ cơ bản",
+        "structure": "",
+        "vi": "Mẹ chồng tôi có chín con mèo.",
+        "zh": "我婆婆有九只猫。",
+        "pinyin": "Wǒ pópo yǒu jiǔ zhī māo."
+      },
+      {
+        "id": "tr_hsk1_50",
+        "hsk": 1,
+        "topic": "Lượng từ cơ bản",
+        "structure": "",
+        "vi": "Anh trai tôi có mười bộ quần áo.",
+        "zh": "我哥哥有十件衣服。",
+        "pinyin": "Wǒ gēge yǒu shí jiàn yīfu."
+      }
+    ],
+    "hsk2": [
+      {
+        "id": "tr_hsk2_01",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Tôi về nhà rồi.",
+        "zh": "我回家了。",
+        "pinyin": "Wǒ huí jiā le."
+      },
+      {
+        "id": "tr_hsk2_02",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Họ về nước rồi.",
+        "zh": "他们回国了。",
+        "pinyin": "Tāmen huí guó le."
+      },
+      {
+        "id": "tr_hsk2_03",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Chị gái tôi kết hôn rồi.",
+        "zh": "我姐姐结婚了。",
+        "pinyin": "Wǒ jiějie jiéhūn le."
+      },
+      {
+        "id": "tr_hsk2_04",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Bạn bè của tôi đều đến rồi.",
+        "zh": "我的朋友都来了。",
+        "pinyin": "Wǒ de péngyou dōu lái le."
+      },
+      {
+        "id": "tr_hsk2_05",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Mọi người đi bơi rồi.",
+        "zh": "大家去游泳了。",
+        "pinyin": "Dàjiā qù yóuyǒng le."
+      },
+      {
+        "id": "tr_hsk2_06",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Bọn trẻ ngủ rồi.",
+        "zh": "孩子们睡觉了。",
+        "pinyin": "Háizimen shuìjiào le."
+      },
+      {
+        "id": "tr_hsk2_07",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Sếp đã rời đi rồi.",
+        "zh": "老板已经离开了。",
+        "pinyin": "Lǎobǎn yǐjīng líkāi le."
+      },
+      {
+        "id": "tr_hsk2_08",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Bố mẹ đã ngủ rồi.",
+        "zh": "爸爸妈妈已经睡觉了。",
+        "pinyin": "Bàba māma yǐjīng shuìjiào le."
+      },
+      {
+        "id": "tr_hsk2_09",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Ông bà già rồi.",
+        "zh": "爷爷奶奶老了。",
+        "pinyin": "Yéye nǎinai lǎo le."
+      },
+      {
+        "id": "tr_hsk2_10",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 了",
+        "structure": "Thể hiện sự việc hoàn thành hoặc thay đổi tình thái với 了",
+        "vi": "Chúng tôi lớn rồi.",
+        "zh": "我们长大了。",
+        "pinyin": "Wǒmen zhǎng dà le."
+      },
+      {
+        "id": "tr_hsk2_11",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Tôi uống cà phê, còn các bạn thì sao?",
+        "zh": "我喝咖啡，你们呢？",
+        "pinyin": "Wǒ hē kāfēi, nǐmen ne?"
+      },
+      {
+        "id": "tr_hsk2_12",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Năm nay tôi 20 tuổi, còn bạn thì sao?",
+        "zh": "我今年20岁，你呢？",
+        "pinyin": "Wǒ jīnnián èrshí suì, nǐ ne?"
+      },
+      {
+        "id": "tr_hsk2_13",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Tôi là người Việt Nam, còn bạn thì sao?",
+        "zh": "我是越南人，你呢？",
+        "pinyin": "Wǒ shì Yuènán rén, nǐ ne?"
+      },
+      {
+        "id": "tr_hsk2_14",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Chồng tôi rất keo kiệt, còn chồng bạn thì sao?",
+        "zh": "我老公很抠门，你老公呢？",
+        "pinyin": "Wǒ lǎogōng hěn kōumén, nǐ lǎogōng ne?"
+      },
+      {
+        "id": "tr_hsk2_15",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Mẹ tôi là bác sĩ, còn mẹ bạn thì sao?",
+        "zh": "我妈妈是医生，你妈妈呢？",
+        "pinyin": "Wǒ māma shì yīshēng, nǐ māma ne?"
+      },
+      {
+        "id": "tr_hsk2_16",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Hôm nay tôi không bận, còn bạn thì sao?",
+        "zh": "我今天不忙，你呢？",
+        "pinyin": "Wǒ jīntiān bù máng, nǐ ne?"
+      },
+      {
+        "id": "tr_hsk2_17",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Họ sống ở Bắc Kinh, còn các bạn thì sao?",
+        "zh": "他们住在北京，你们呢？",
+        "pinyin": "Tāmen zhù zài Běijīng, nǐmen ne?"
+      },
+      {
+        "id": "tr_hsk2_18",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Nhà tôi có hai con chó, còn nhà bạn thì sao?",
+        "zh": "我家有两只狗，你家呢？",
+        "pinyin": "Wǒ jiā yǒu liǎng zhī gǒu, nǐ jiā ne?"
+      },
+      {
+        "id": "tr_hsk2_19",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Con trai tôi thích ăn táo, còn con trai bạn thì sao?",
+        "zh": "我儿子喜欢吃苹果，你儿子呢？",
+        "pinyin": "Wǒ érzi xǐhuan chī píngguǒ, nǐ érzi ne?"
+      },
+      {
+        "id": "tr_hsk2_20",
+        "hsk": 2,
+        "topic": "Trợ từ ngữ khí 呢",
+        "structure": "TRỢ TỪ NGỮ KHÍ “呢 ne”",
+        "vi": "Chú chó con của tôi đâu rồi?",
+        "zh": "我的小狗呢？",
+        "pinyin": "Wǒ de xiǎo gǒu ne?"
+      },
+      {
+        "id": "tr_hsk2_21",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Tôi biết bạn rất yêu tôi.",
+        "zh": "我知道你很爱我。",
+        "pinyin": "Wǒ zhīdào nǐ hěn ài wǒ."
+      },
+      {
+        "id": "tr_hsk2_22",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Tôi biết tên của bạn.",
+        "zh": "我知道你的名字。",
+        "pinyin": "Wǒ zhīdào nǐ de míngzì."
+      },
+      {
+        "id": "tr_hsk2_23",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Chúng tôi không biết cô ấy là ai.",
+        "zh": "我们不知道她是谁。",
+        "pinyin": "Wǒmen bù zhīdào tā shì shéi."
+      },
+      {
+        "id": "tr_hsk2_24",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Tôi biết nói tiếng Trung và tiếng Anh.",
+        "zh": "我会说汉语和英语。",
+        "pinyin": "Wǒ huì shuō Hànyǔ hé Yīngyǔ."
+      },
+      {
+        "id": "tr_hsk2_25",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Con gái tôi biết viết chữ Hán.",
+        "zh": "我女儿会写汉字。",
+        "pinyin": "Wǒ nǚ'ér huì xiě Hànzì."
+      },
+      {
+        "id": "tr_hsk2_26",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Cô ấy biết số điện thoại của tôi.",
+        "zh": "她知道我的电话号码。",
+        "pinyin": "Tā zhīdào wǒ de diànhuà hàomǎ."
+      },
+      {
+        "id": "tr_hsk2_27",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Tôi biết bạn là ai.",
+        "zh": "我知道你是谁。",
+        "pinyin": "Wǒ zhīdào nǐ shì shéi."
+      },
+      {
+        "id": "tr_hsk2_28",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Tôi không biết chuyện này.",
+        "zh": "我不知道这件事。",
+        "pinyin": "Wǒ bù zhīdào zhè jiàn shì."
+      },
+      {
+        "id": "tr_hsk2_29",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Em trai tôi biết chơi bóng chuyền, cũng biết chơi bóng rổ.",
+        "zh": "我弟弟会打排球，也会打篮球。",
+        "pinyin": "Wǒ dìdi huì dǎ páiqiú, yě huì dǎ lánqiú."
+      },
+      {
+        "id": "tr_hsk2_30",
+        "hsk": 2,
+        "topic": "Kỹ năng: 会 vs 知道",
+        "structure": "PHÂN BIỆT “会 huì” với “知道 zhīdào”",
+        "vi": "Bố tôi biết nấu ăn, mẹ tôi thì không biết.",
+        "zh": "我爸爸会做饭，我妈妈不会做。",
+        "pinyin": "Wǒ bàba huì zuò fàn, wǒ māma bú huì zuò."
+      },
+      {
+        "id": "tr_hsk2_31",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Bức tranh anh ấy vẽ ở đâu?",
+        "zh": "他画的画在哪儿？",
+        "pinyin": "Tā huà de huà zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_32",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Mũ của bố ở đâu?",
+        "zh": "爸爸的帽子在哪儿？",
+        "pinyin": "Bàba de màozi zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_33",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Con mèo con của tôi ở đâu?",
+        "zh": "我的小猫在哪儿？",
+        "pinyin": "Wǒ de xiǎo māo zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_34",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Váy mới của bạn ở đâu?",
+        "zh": "你的新裙子在哪儿？",
+        "pinyin": "Nǐ de xīn qúnzi zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_35",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Chìa khóa xe của bạn ở đâu?",
+        "zh": "你的车钥匙在哪儿？",
+        "pinyin": "Nǐ de chē yàoshi zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_36",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Cái ghế bố làm ở đâu?",
+        "zh": "爸爸做的椅子在哪儿？",
+        "pinyin": "Bàba zuò de yǐzi zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_37",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Cặp sách của em trai bạn ở đâu?",
+        "zh": "你弟弟的书包在哪儿？",
+        "pinyin": "Nǐ dìdi de shūbāo zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_38",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Quần áo mẹ giặt ở đâu?",
+        "zh": "妈妈洗的衣服在哪儿？",
+        "pinyin": "Māma xǐ de yīfu zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_39",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Cây bút tôi tặng bạn ở đâu?",
+        "zh": "我送给你的笔在哪儿？",
+        "pinyin": "Wǒ sòng gěi nǐ de bǐ zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_40",
+        "hsk": 2,
+        "topic": "Ở đâu làm gì với 在",
+        "structure": "",
+        "vi": "Xe đạp của ông nội ở đâu?",
+        "zh": "爷爷的自行车在哪儿？",
+        "pinyin": "Yéye de zìxíngchē zài nǎr?"
+      },
+      {
+        "id": "tr_hsk2_41",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Minh đi bưu điện gửi thư.",
+        "zh": "小明去邮局寄信。",
+        "pinyin": "Xiǎomíng qù yóujú jì xìn."
+      },
+      {
+        "id": "tr_hsk2_42",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Tôi đến trường đón con.",
+        "zh": "我去学校接孩子。",
+        "pinyin": "Wǒ qù xuéxiào jiē háizi."
+      },
+      {
+        "id": "tr_hsk2_43",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Họ đi nhà hàng ăn tối.",
+        "zh": "他们去饭店吃晚饭。",
+        "pinyin": "Tāmen qù fàndiàn chī wǎnfàn."
+      },
+      {
+        "id": "tr_hsk2_44",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Chúng tôi đến nhà thầy giáo mượn sách.",
+        "zh": "我们去老师家借书。",
+        "pinyin": "Wǒmen qù lǎoshī jiā jiè shū."
+      },
+      {
+        "id": "tr_hsk2_45",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Anh trai đi sân bay đón bạn.",
+        "zh": "哥哥去机场接朋友。",
+        "pinyin": "Gēge qù jīchǎng jiē péngyou."
+      },
+      {
+        "id": "tr_hsk2_46",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Con trai đến nhà bạn làm bài tập.",
+        "zh": "儿子去朋友家写作业。",
+        "pinyin": "Érzi qù péngyou jiā xiě zuòyè."
+      },
+      {
+        "id": "tr_hsk2_47",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Bố đi trung tâm thương mại mua quần áo.",
+        "zh": "爸爸去商场买衣服。",
+        "pinyin": "Bàba qù shāngchǎng mǎi yīfu."
+      },
+      {
+        "id": "tr_hsk2_48",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Họ đến nhà thi đấu chơi bóng rổ.",
+        "zh": "他们去体育馆打篮球。",
+        "pinyin": "Tāmen qù tǐyùguǎn dǎ lánqiú."
+      },
+      {
+        "id": "tr_hsk2_49",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Mẹ đi cửa hàng mua đồ.",
+        "zh": "妈妈去商店买东西。",
+        "pinyin": "Māma qù shāngdiàn mǎi dōngxi."
+      },
+      {
+        "id": "tr_hsk2_50",
+        "hsk": 2,
+        "topic": "Đi đâu làm gì với 去",
+        "structure": "",
+        "vi": "Tôi và bố ra công viên đi dạo.",
+        "zh": "我和爸爸去公园散步。",
+        "pinyin": "Wǒ hé bàba qù gōngyuán sànbù."
+      }
+    ],
+    "hsk3": [
+      {
+        "id": "tr_hsk3_01",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Xe của sếp rất đắt.",
+        "zh": "老板的车很贵。",
+        "pinyin": "Lǎobǎn de chē hěn guì."
+      },
+      {
+        "id": "tr_hsk3_02",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Đây là ghế của Minh.",
+        "zh": "这是小明的椅子。",
+        "pinyin": "Zhè shì Xiǎomíng de yǐzi."
+      },
+      {
+        "id": "tr_hsk3_03",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Đồ chơi của em trai rất nhiều.",
+        "zh": "弟弟的玩具很多。",
+        "pinyin": "Dìdi de wánjù hěn duō."
+      },
+      {
+        "id": "tr_hsk3_04",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Xe ô tô của bố không đắt lắm.",
+        "zh": "爸爸的汽车不太贵。",
+        "pinyin": "Bàba de qìchē bú tài guì."
+      },
+      {
+        "id": "tr_hsk3_05",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Sở thích của David là đá bóng.",
+        "zh": "大卫的爱好是踢足球。",
+        "pinyin": "Dàwèi de àihào shì tī zúqiú."
+      },
+      {
+        "id": "tr_hsk3_06",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Đây là khu vườn của nhà chúng tôi.",
+        "zh": "这是我们家的花园。",
+        "pinyin": "Zhè shì wǒmen jiā de huāyuán."
+      },
+      {
+        "id": "tr_hsk3_07",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Sách của thầy giáo/cô giáo ở trên bàn.",
+        "zh": "老师的书在桌子上。",
+        "pinyin": "Lǎoshī de shū zài zhuōzi shàng."
+      },
+      {
+        "id": "tr_hsk3_08",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Con của họ rất thông minh.",
+        "zh": "他们的孩子很聪明。",
+        "pinyin": "Tāmen de háizi hěn cōngming."
+      },
+      {
+        "id": "tr_hsk3_09",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Phòng của em gái rất đẹp.",
+        "zh": "妹妹的房间很漂亮。",
+        "pinyin": "Mèimei de fángjiān hěn piàoliang."
+      },
+      {
+        "id": "tr_hsk3_10",
+        "hsk": 3,
+        "topic": "Định ngữ với 的",
+        "structure": "",
+        "vi": "Các đồng nghiệp của mẹ đều rất nhiệt tình.",
+        "zh": "妈妈的同事都很热情。",
+        "pinyin": "Māma de tóngshì dōu hěn rèqíng."
+      },
+      {
+        "id": "tr_hsk3_11",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Đừng nhìn tôi.",
+        "zh": "你别看我。",
+        "pinyin": "Nǐ bié kàn wǒ."
+      },
+      {
+        "id": "tr_hsk3_12",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Mẹ, mẹ đừng đi.",
+        "zh": "妈妈，你别走。",
+        "pinyin": "Māma, nǐ bié zǒu."
+      },
+      {
+        "id": "tr_hsk3_13",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Thầy ợi, thầy đừng phạt em.",
+        "zh": "老师，您别罚我。",
+        "pinyin": "Lǎoshī, nín bié fá wǒ."
+      },
+      {
+        "id": "tr_hsk3_14",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Chồng ợi, anh đừng giận.",
+        "zh": "老公，你别生气。",
+        "pinyin": "Lǎogōng, nǐ bié shēngqì."
+      },
+      {
+        "id": "tr_hsk3_15",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Đừng chạm vào đồ của tôi.",
+        "zh": "不要碰我的东西。",
+        "pinyin": "Bù yào pèng wǒ de dōngxi."
+      },
+      {
+        "id": "tr_hsk3_16",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Tôi không sao, bạn đừng lo.",
+        "zh": "我没事，你别担心。",
+        "pinyin": "Wǒ méi shì, nǐ bié dānxīn."
+      },
+      {
+        "id": "tr_hsk3_17",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Bạn đừng uống quá nhiều cà phê.",
+        "zh": "你不要喝太多咖啡。",
+        "pinyin": "Nǐ bù yào hē tài duō kāfēi."
+      },
+      {
+        "id": "tr_hsk3_18",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Chuyện này bạn đừng nói với anh ấy.",
+        "zh": "这件事你别告诉他。",
+        "pinyin": "Zhè jiàn shì nǐ bié gàosu tā."
+      },
+      {
+        "id": "tr_hsk3_19",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Đừng hút thuốc trong phòng.",
+        "zh": "不要在房间里抽烟。",
+        "pinyin": "Bù yào zài fángjiān lǐ chōuyān."
+      },
+      {
+        "id": "tr_hsk3_20",
+        "hsk": 3,
+        "topic": "Khuyên bảo: 别 & 不要",
+        "structure": "Cấu trúc đừng làm gì với 别 / 不要",
+        "vi": "Đừng ngồi dưới đất, bẩn lắm.",
+        "zh": "别坐在地上，很脏。",
+        "pinyin": "Bié zuò zài dìshàng, hěn zāng."
+      },
+      {
+        "id": "tr_hsk3_21",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Hôm nay tôi hơi mệt.",
+        "zh": "我今天有点儿累。",
+        "pinyin": "Wǒ jīntiān yǒudiǎnr lèi."
+      },
+      {
+        "id": "tr_hsk3_22",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Món này hơi cay.",
+        "zh": "这个菜有点儿辣。",
+        "pinyin": "Zhè ge cài yǒudiǎnr là."
+      },
+      {
+        "id": "tr_hsk3_23",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Bộ quần áo này hơi đắt.",
+        "zh": "这件衣服有点儿贵。",
+        "pinyin": "Zhè jiàn yīfu yǒudiǎr guì."
+      },
+      {
+        "id": "tr_hsk3_24",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Dạo này bố hơi bận.",
+        "zh": "爸爸最近有点儿忙。",
+        "pinyin": "Bàba zuìjìn yǒudiǎnr máng."
+      },
+      {
+        "id": "tr_hsk3_25",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Bài tập hôm nay hơi nhiều.",
+        "zh": "今天的作业有点儿多。",
+        "pinyin": "Jīntiān de zuòyè yǒudiǎnr duō."
+      },
+      {
+        "id": "tr_hsk3_26",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Hôm nay thời tiết hơi lạnh.",
+        "zh": "今天天气有点儿冷。",
+        "pinyin": "Jīntiān tiānqì yǒudiǎnr lěng."
+      },
+      {
+        "id": "tr_hsk3_27",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Phòng của em gái tôi hơi nhỏ.",
+        "zh": "我妹妹的房间有点儿小。",
+        "pinyin": "Wǒ mèimei de fángjiān yǒudiǎnr xiǎo."
+      },
+      {
+        "id": "tr_hsk3_28",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Hôm nay Lan Anh hơi khó chịu.",
+        "zh": "兰英今天有点儿不舒服。",
+        "pinyin": "Lányīng jīntiān yǒudiǎnr bù shūfu."
+      },
+      {
+        "id": "tr_hsk3_29",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Hôm nay mẹ hơi không vui.",
+        "zh": "妈妈今天有点儿不高兴。",
+        "pinyin": "Māma jīntiān yǒudiǎnr bù gāoxìng."
+      },
+      {
+        "id": "tr_hsk3_30",
+        "hsk": 3,
+        "topic": "Mức độ: 有点儿",
+        "structure": "",
+        "vi": "Con trai hơi buồn ngủ, nó muốn đi ngủ.",
+        "zh": "儿子有点儿困，他想睡觉。",
+        "pinyin": "Érzi yǒudiǎnr kùn, tā xiǎng shuìjiào."
+      },
+      {
+        "id": "tr_hsk3_31",
+        "hsk": 3,
+        "topic": "Đang làm gì với 在",
+        "structure": "",
+        "vi": "Họ đang nghe nhạc.",
+        "zh": "他们在听音乐。",
+        "pinyin": "Tāmen zài tīng yīnyuè."
+      },
+      {
+        "id": "tr_hsk3_32",
+        "hsk": 3,
+        "topic": "Đang làm gì với 在",
+        "structure": "",
+        "vi": "Mẹ đang nấu bữa tối.",
+        "zh": "妈妈在做晚饭。",
+        "pinyin": "Māmā zài zuò wǎnfàn."
+      },
+      {
+        "id": "tr_hsk3_33",
+        "hsk": 3,
+        "topic": "Đang làm gì với 在",
+        "structure": "",
+        "vi": "Tôi đang viết thư cho mẹ.",
+        "zh": "我在给妈妈写信。",
+        "pinyin": "Wǒ zài gěi māma xiě xìn."
+      },
+      {
+        "id": "tr_hsk3_34",
+        "hsk": 3,
+        "topic": "Đang làm gì với 在",
+        "structure": "",
+        "vi": "Tôi và em trai đang ăn sáng.",
+        "zh": "我和弟弟在吃早饭。",
+        "pinyin": "Wǒ hé dìdi zài chī zǎofàn."
+      },
+      {
+        "id": "tr_hsk3_35",
+        "hsk": 3,
+        "topic": "Đang làm gì với 在",
+        "structure": "",
+        "vi": "Anh ấy đang trò chuyện với bạn.",
+        "zh": "他在跟朋友聊天。",
+        "pinyin": "Tā zài gēn péngyǒu liáotiān."
+      },
+      {
+        "id": "tr_hsk3_36",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Họ hát với ai?",
+        "zh": "他们跟谁唱歌？",
+        "pinyin": "Tāmen gēn shéi chànggē?"
+      },
+      {
+        "id": "tr_hsk3_37",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Mary đi dạo phố với ai?",
+        "zh": "玛丽跟谁逛街？",
+        "pinyin": "Mǎlì gēn shéi guàngjiē?"
+      },
+      {
+        "id": "tr_hsk3_38",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Các bạn nhảy với ai?",
+        "zh": "你们跟谁跳舞？",
+        "pinyin": "Nǐmen gēn shéi tiàowǔ?"
+      },
+      {
+        "id": "tr_hsk3_39",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Em trai bạn nói chuyện với ai?",
+        "zh": "你弟弟跟谁说话？",
+        "pinyin": "Nǐ dìdi gēn shéi shuōhuà?"
+      },
+      {
+        "id": "tr_hsk3_40",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Em gái đi du lịch với ai?",
+        "zh": "妹妹跟谁去旅游？",
+        "pinyin": "Mèimei gēn shéi qù lǚyóu?"
+      },
+      {
+        "id": "tr_hsk3_41",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Con chơi trò chơi với ai?",
+        "zh": "孩子跟谁玩游戏？",
+        "pinyin": "Háizi gēn shéi wán yóuxì?"
+      },
+      {
+        "id": "tr_hsk3_42",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Ông đi bệnh viện với ai?",
+        "zh": "爷爷跟谁去医院？",
+        "pinyin": "Yéye gēn shéi qù yīyuàn?"
+      },
+      {
+        "id": "tr_hsk3_43",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Em trai chơi bóng rổ với ai?",
+        "zh": "弟弟跟谁打篮球？",
+        "pinyin": "Dìdi gēn shéi dǎ lánqiú?"
+      },
+      {
+        "id": "tr_hsk3_44",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Bạn đi xem phim với ai?",
+        "zh": "你跟谁去看电影？",
+        "pinyin": "Nǐ gēn shéi qù kàn diànyǐng?"
+      },
+      {
+        "id": "tr_hsk3_45",
+        "hsk": 3,
+        "topic": "Cùng ai làm gì: 跟...一起",
+        "structure": "",
+        "vi": "Anh họ bạn trò chuyện với ai?",
+        "zh": "你的表哥跟谁聊天？",
+        "pinyin": "Nǐ de biǎogē gēn shéi liáotiān?"
+      },
+      {
+        "id": "tr_hsk3_46",
+        "hsk": 3,
+        "topic": "Làm gì cho ai với 给",
+        "structure": "",
+        "vi": "Bạn viết thư cho ai?",
+        "zh": "你给谁写信？",
+        "pinyin": "Nǐ gěi shéi xiě xìn?"
+      },
+      {
+        "id": "tr_hsk3_47",
+        "hsk": 3,
+        "topic": "Làm gì cho ai với 给",
+        "structure": "",
+        "vi": "Sếp gọi điện cho ai?",
+        "zh": "老板给谁打电话？",
+        "pinyin": "Lǎobǎn gěi shéi dǎ diànhuà?"
+      },
+      {
+        "id": "tr_hsk3_48",
+        "hsk": 3,
+        "topic": "Làm gì cho ai với 给",
+        "structure": "",
+        "vi": "Bà nội làm bữa sáng cho ai?",
+        "zh": "奶奶给谁做早饭？",
+        "pinyin": "Nǎinai gěi shéi zuò zǎofàn?"
+      },
+      {
+        "id": "tr_hsk3_49",
+        "hsk": 3,
+        "topic": "Làm gì cho ai với 给",
+        "structure": "",
+        "vi": "Mẹ mua quần áo mới cho ai?",
+        "zh": "妈妈给谁买新衣服？",
+        "pinyin": "Māma gěi shéi mǎi xīn yīfu?"
+      },
+      {
+        "id": "tr_hsk3_50",
+        "hsk": 3,
+        "topic": "Làm gì cho ai với 给",
+        "structure": "",
+        "vi": "Anh trai tặng hoa cho ai?",
+        "zh": "哥哥给谁送花？",
+        "pinyin": "Gēge gěi shéi sòng huā?"
+      }
+    ],
+    "hsk4": [
+      {
+        "id": "tr_hsk4_01",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn cười nhiều vào.",
+        "zh": "你多笑点儿吧。",
+        "pinyin": "Nǐ duō xiào diǎnr ba."
+      },
+      {
+        "id": "tr_hsk4_02",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn nói nhiều chút đi.",
+        "zh": "你多说点儿吧。",
+        "pinyin": "Nǐ duō shuō diǎnr ba."
+      },
+      {
+        "id": "tr_hsk4_03",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn luyện tập nhiều chút đi.",
+        "zh": "你多练习点儿吧。",
+        "pinyin": "Nǐ duō liànxí diǎnr ba."
+      },
+      {
+        "id": "tr_hsk4_04",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn vận động nhiều vào.",
+        "zh": "你多运动点儿吧。",
+        "pinyin": "Nǐ duō yùndòng diǎnr ba."
+      },
+      {
+        "id": "tr_hsk4_05",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn đọc sách nhiều chút đi.",
+        "zh": "你多看点儿书吧。",
+        "pinyin": "Nǐ duō kàn diǎnr shū ba."
+      },
+      {
+        "id": "tr_hsk4_06",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn uống nhiều nước vào.",
+        "zh": "你多喝点儿水吧。",
+        "pinyin": "Nǐ duō hē diǎnr shuǐ ba."
+      },
+      {
+        "id": "tr_hsk4_07",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn ăn nhiều đồ ăn vào.",
+        "zh": "你多吃点儿菜吧。",
+        "pinyin": "Nǐ duō chī diǎnr cài ba."
+      },
+      {
+        "id": "tr_hsk4_08",
+        "hsk": 4,
+        "topic": "Làm gì nhiều lên với 多",
+        "structure": "",
+        "vi": "Bạn uống nhiều nước ép vào.",
+        "zh": "你多喝点儿果汁吧。",
+        "pinyin": "Nǐ duō hē diǎnr guǒzhī ba."
+      },
+      {
+        "id": "tr_hsk4_09",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt thức khuya lại đi.",
+        "zh": "你少熬夜吧。",
+        "pinyin": "Nǐ shǎo áoyè ba."
+      },
+      {
+        "id": "tr_hsk4_10",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt uống rượu lại đi.",
+        "zh": "你少喝酒吧。",
+        "pinyin": "Nǐ shǎo hē jiǔ ba."
+      },
+      {
+        "id": "tr_hsk4_11",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt hút thuốc lại đi.",
+        "zh": "你少抽烟吧。",
+        "pinyin": "Nǐ shǎo chōuyān ba."
+      },
+      {
+        "id": "tr_hsk4_12",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt tức giận lại đi.",
+        "zh": "你少生气吧。",
+        "pinyin": "Nǐ shǎo shēngqì ba."
+      },
+      {
+        "id": "tr_hsk4_13",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt ăn thịt lại đi.",
+        "zh": "你少吃肉吧。",
+        "pinyin": "Nǐ shǎo chī ròu ba."
+      },
+      {
+        "id": "tr_hsk4_14",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt uống cà phê lại đi.",
+        "zh": "你少喝咖啡吧。",
+        "pinyin": "Nǐ shǎo hē kāfēi ba."
+      },
+      {
+        "id": "tr_hsk4_15",
+        "hsk": 4,
+        "topic": "Bớt làm gì lại với 少",
+        "structure": "",
+        "vi": "Bạn bớt chơi game lại đi.",
+        "zh": "你少玩游戏吧。",
+        "pinyin": "Nǐ shǎo wán yóuxì ba."
+      },
+      {
+        "id": "tr_hsk4_16",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để Minh lái xe đi.",
+        "zh": "让阿明来开车吧。",
+        "pinyin": "Ràng Ā Míng lái kāi chē ba."
+      },
+      {
+        "id": "tr_hsk4_17",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để em gái thử xem.",
+        "zh": "让妹妹来试试吧。",
+        "pinyin": "Ràng mèimei lái shìshi ba."
+      },
+      {
+        "id": "tr_hsk4_18",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để anh trai nói sự thật đi.",
+        "zh": "让哥哥来说实话吧。",
+        "pinyin": "Ràng gēge lái shuō shíhuà ba."
+      },
+      {
+        "id": "tr_hsk4_19",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để tôi mua vé xem phim.",
+        "zh": "让我来买电影票吧。",
+        "pinyin": "Ràng wǒ lái mǎi diànyǐng piào ba."
+      },
+      {
+        "id": "tr_hsk4_20",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để anh ấy hát bài này đi.",
+        "zh": "让他来唱这首歌吧。",
+        "pinyin": "Ràng tā lái chàng zhè shǒu gē ba."
+      },
+      {
+        "id": "tr_hsk4_21",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để con gái giặt quần áo đi.",
+        "zh": "让女儿来洗衣服吧。",
+        "pinyin": "Ràng nǚ’ér lái xǐ yīfu ba."
+      },
+      {
+        "id": "tr_hsk4_22",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để em trai tôi nói với bạn.",
+        "zh": "让我弟弟来告诉你吧。",
+        "pinyin": "Ràng wǒ dìdi lái gàosu nǐ ba."
+      },
+      {
+        "id": "tr_hsk4_23",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để chúng tôi giúp bạn hoàn thành.",
+        "zh": "让我们来帮你完成吧。",
+        "pinyin": "Ràng wǒmen lái bāng nǐ wánchéng ba."
+      },
+      {
+        "id": "tr_hsk4_24",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để lớp trưởng hỏi thầy thử đi.",
+        "zh": "让班长来问问老师吧。",
+        "pinyin": "Ràng bānzhǎng lái wènwen lǎoshī ba."
+      },
+      {
+        "id": "tr_hsk4_25",
+        "hsk": 4,
+        "topic": "Để ai làm gì với 让",
+        "structure": "",
+        "vi": "Để họ xử lý chuyện này đi.",
+        "zh": "让他们来处理这件事吧。",
+        "pinyin": "Ràng tāmen lái chǔlǐ zhè jiàn shì ba."
+      },
+      {
+        "id": "tr_hsk4_26",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Tôi bảo anh ấy rửa bát.",
+        "zh": "我让他洗碗。",
+        "pinyin": "Wǒ ràng tā xǐ wǎn."
+      },
+      {
+        "id": "tr_hsk4_27",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Mẹ bảo tôi giặt quần áo.",
+        "zh": "妈妈让我洗衣服。",
+        "pinyin": "Māma ràng wǒ xǐ yīfu."
+      },
+      {
+        "id": "tr_hsk4_28",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Bố bảo tôi đóng cửa.",
+        "zh": "爸爸让我关门。",
+        "pinyin": "Bàba ràng wǒ guān mén."
+      },
+      {
+        "id": "tr_hsk4_29",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Bà nội bảo tôi uống sữa.",
+        "zh": "奶奶让我喝牛奶。",
+        "pinyin": "Nǎinai ràng wǒ hē niúnǎi."
+      },
+      {
+        "id": "tr_hsk4_30",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Tôi bảo con trai làm bài tập.",
+        "zh": "我让儿子写作业。",
+        "pinyin": "Wǒ ràng érzi xiě zuòyè."
+      },
+      {
+        "id": "tr_hsk4_31",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Chị gái bảo tôi đợi chị ấy.",
+        "zh": "姐姐让我等她。",
+        "pinyin": "Jiějie ràng wǒ děng tā."
+      },
+      {
+        "id": "tr_hsk4_32",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Em gái bảo tôi hát.",
+        "zh": "妹妹让我唱歌。",
+        "pinyin": "Mèimei ràng wǒ chànggē."
+      },
+      {
+        "id": "tr_hsk4_33",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Anh trai bảo tôi học tiếng Trung.",
+        "zh": "哥哥让我学中文。",
+        "pinyin": "Gēge ràng wǒ xué Zhōngwén."
+      },
+      {
+        "id": "tr_hsk4_34",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Anh ấy bảo tôi ngồi đây.",
+        "zh": "他让我坐这儿。",
+        "pinyin": "Tā ràng wǒ zuò zhèr."
+      },
+      {
+        "id": "tr_hsk4_35",
+        "hsk": 4,
+        "topic": "Bảo ai làm gì với 叫/让",
+        "structure": "",
+        "vi": "Bác sĩ bảo tôi uống nhiều nước.",
+        "zh": "医生让我多喝水。",
+        "pinyin": "Yīshēng ràng wǒ duō hē shuǐ."
+      },
+      {
+        "id": "tr_hsk4_36",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Hôm nay tôi vui hơn hôm qua.",
+        "zh": "我今天比昨天开心。",
+        "pinyin": "Wǒ jīntiān bǐ zuótiān kāixīn."
+      },
+      {
+        "id": "tr_hsk4_37",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Câu cá thú vị hơn leo núi.",
+        "zh": "钓鱼比爬山有意思。",
+        "pinyin": "Diàoyú bǐ páshān yǒuyìsi."
+      },
+      {
+        "id": "tr_hsk4_38",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Mèo của tôi thông minh hơn mèo của bạn.",
+        "zh": "我的猫比你的猫聪明。",
+        "pinyin": "Wǒ de māo bǐ nǐ de māo cōngming."
+      },
+      {
+        "id": "tr_hsk4_39",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Con chó này đáng yêu hơn con chó kia.",
+        "zh": "这只狗比那只狗可爱。",
+        "pinyin": "Zhè zhī gǒu bǐ nà zhī gǒu kě’ài."
+      },
+      {
+        "id": "tr_hsk4_40",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "lương của bố cao hơn lương của mẹ.",
+        "zh": "爸爸的工资比妈妈的工资高。",
+        "pinyin": "Bàba de gōngzī bǐ māma de gōngzī gāo."
+      },
+      {
+        "id": "tr_hsk4_41",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Tôi cao hơn anh ấy một chút.",
+        "zh": "我比他高一点儿。",
+        "pinyin": "Wǒ bǐ tā gāo yìdiǎnr."
+      },
+      {
+        "id": "tr_hsk4_42",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Em trai thấp hơn anh trai một chút.",
+        "zh": "弟弟比哥哥矮一些。",
+        "pinyin": "Dìdi bǐ gēge ǎi yìxiē."
+      },
+      {
+        "id": "tr_hsk4_43",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Hôm nay nóng hơn hôm qua một chút.",
+        "zh": "今天比昨天热一些。",
+        "pinyin": "Jīntiān bǐ zuótiān rè yìxiē."
+      },
+      {
+        "id": "tr_hsk4_44",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Chị tôi gầy hơn tôi một chút.",
+        "zh": "我姐姐比我瘦一些。",
+        "pinyin": "Wǒ jiějie bǐ wǒ shòu yìxiē."
+      },
+      {
+        "id": "tr_hsk4_45",
+        "hsk": 4,
+        "topic": "So sánh hơn nâng cao với 比",
+        "structure": "",
+        "vi": "Mary bận hơn tôi một chút.",
+        "zh": "玛丽比我忙一点儿。",
+        "pinyin": "Mǎlì bǐ wǒ máng yìdiǎnr."
+      },
+      {
+        "id": "tr_hsk4_46",
+        "hsk": 4,
+        "topic": "Lặp lại hành động: 又 vs 再",
+        "structure": "",
+        "vi": "Bạn lại nói dối rồi.",
+        "zh": "你又说谎了。",
+        "pinyin": "Nǐ yòu shuōhuǎng le."
+      },
+      {
+        "id": "tr_hsk4_47",
+        "hsk": 4,
+        "topic": "Lặp lại hành động: 又 vs 再",
+        "structure": "",
+        "vi": "Họ lại đánh người rồi.",
+        "zh": "他们又打人了。",
+        "pinyin": "Tāmen yòu dǎ rén le."
+      },
+      {
+        "id": "tr_hsk4_48",
+        "hsk": 4,
+        "topic": "Lặp lại hành động: 又 vs 再",
+        "structure": "",
+        "vi": "Minh lại uống rượu rồi.",
+        "zh": "阿明又喝酒了。",
+        "pinyin": "Ā Míng yòu hējiǔ le."
+      },
+      {
+        "id": "tr_hsk4_49",
+        "hsk": 4,
+        "topic": "Lặp lại hành động: 又 vs 再",
+        "structure": "",
+        "vi": "Họ lại hút thuốc rồi.",
+        "zh": "他们又抽烟了。",
+        "pinyin": "Tāmen yòu chōuyān le."
+      },
+      {
+        "id": "tr_hsk4_50",
+        "hsk": 4,
+        "topic": "Lặp lại hành động: 又 vs 再",
+        "structure": "",
+        "vi": "Bạn trai của bạn lại đến rồi.",
+        "zh": "你男朋友又来了。",
+        "pinyin": "Nǐ nánpéngyou yòu lái le."
+      }
+    ],
+    "hsk5": [
+      {
+        "id": "tr_hsk5_01",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Bởi vì hôm qua trời mưa, nên chúng tôi không đi bơi.",
+        "zh": "因为昨天下雨，所以我们没去游泳。",
+        "pinyin": "Yīnwèi zuótiān xiàyǔ, suǒyǐ wǒmen méi qù yóuyǒng."
+      },
+      {
+        "id": "tr_hsk5_02",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Bởi vì không có thời gian, nên họ rất ít khi gặp nhau.",
+        "zh": "因为没有时间，所以他们很少见面。",
+        "pinyin": "Yīnwèi méiyǒu shíjiān, suǒyǐ tāmen hěn shǎo jiànmiàn."
+      },
+      {
+        "id": "tr_hsk5_03",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Bởi vì cô ấy rất tốt bụng, nên mọi người đều thích cô ấy.",
+        "zh": "因为她很善良，所以大家都喜欢她。",
+        "pinyin": "Yīnwèi tā hěn shànliáng, suǒyǐ dàjiā dōu xǐhuan tā."
+      },
+      {
+        "id": "tr_hsk5_04",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Bởi vì áp lực công việc rất lớn, nên cô ấy muốn nghỉ việc.",
+        "zh": "因为工作压力很大，所以她想辞职。",
+        "pinyin": "Yīnwèi gōngzuò yālì hěn dà, suǒyǐ tā xiǎng cízhí."
+      },
+      {
+        "id": "tr_hsk5_05",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Bởi vì họ thường xuyên vận động, nên họ rất ít khi bị ốm.",
+        "zh": "因为他们经常运动，所以他们很少生病。",
+        "pinyin": "Yīnwèi tāmen jīngcháng yùndòng, suǒyǐ tāmen hěn shǎo shēngbìng."
+      },
+      {
+        "id": "tr_hsk5_06",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì anh ấy không cố gắng học hành nên anh ấy không vượt qua kỳ thi.",
+        "zh": "因为他不好好学习，所以他没通过考试。",
+        "pinyin": "Yīnwèi tā bù hǎohāo xuéxí, suǒyǐ tā méi tōngguò kǎoshì."
+      },
+      {
+        "id": "tr_hsk5_07",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì đường rất xa nên chúng tôi bắt xe đi.",
+        "zh": "因为路很远，所以我们打车去。",
+        "pinyin": "Yīnwèi lù hěn yuǎn, suǒyǐ wǒmen dǎchē qù."
+      },
+      {
+        "id": "tr_hsk5_08",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì tôi đang giảm cân nên ngày nào cũng tập yoga.",
+        "zh": "因为我在减肥，所以每天都做瑜伽。",
+        "pinyin": "Yīnwèi wǒ zài jiǎnféi, suǒyǐ měitiān dōu zuò yújiā."
+      },
+      {
+        "id": "tr_hsk5_09",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì máy tính của tôi hỏng rồi nên tôi vẫn chưa hoàn thành bài tập.",
+        "zh": "因为我的电脑坏了，所以我还没完成作业。",
+        "pinyin": "Yīnwèi wǒ de diànnǎo huài le, suǒyǐ wǒ hái méi wánchéng zuòyè."
+      },
+      {
+        "id": "tr_hsk5_10",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì thời tiết không tốt nên chúng tôi quyết định ở nhà đọc sách.",
+        "zh": "因为天气不好，所以我们决定在家看书。",
+        "pinyin": "Yīnwèi tiānqì bù hǎo, suǒyǐ wǒmen juédìng zài jiā kànshū."
+      },
+      {
+        "id": "tr_hsk5_11",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì không có nhà, không có xe, không có tương lai nên đến bây giờ anh ấy vẫn còn độc thân.",
+        "zh": "因为没房没车没前途，所以他到现在还单身。",
+        "pinyin": "Yīnwèi méi fáng méi chē méi qiántú, suǒyǐ tā dào xiànzài hái dānshēn."
+      },
+      {
+        "id": "tr_hsk5_12",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì không có tiền mua xe nên ngày nào chúng tôi cũng ngồi xe buýt đi làm.",
+        "zh": "因为没钱买车，所以我们每天都坐公共汽车上班。",
+        "pinyin": "Yīnwèi méi qián mǎi chē, suǒyǐ wǒmen měitiān dōu zuò gōnggòng"
+      },
+      {
+        "id": "tr_hsk5_13",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì anh ấy nóng tính nên chúng tôi đều không dám nói chuyện với anh ấy.",
+        "zh": "因为他脾气大，所以我们都不敢跟他说话。",
+        "pinyin": "Yīnwèi tā píqì dà, suǒyǐ wǒmen dōu bù gǎn gēn tā shuōhuà."
+      },
+      {
+        "id": "tr_hsk5_14",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì thầy giáo/cô giáo đối xử với chúng tôi rất tốt nên chúng tôi đều học rất chăm chỉ.",
+        "zh": "因为老师对我们很好，所以我们都很努力学习。",
+        "pinyin": "Yīnwèi lǎoshī duì wǒmen hěn hǎo, suǒyǐ wǒmen dōu hěn nǔlì xuéxí."
+      },
+      {
+        "id": "tr_hsk5_15",
+        "hsk": 5,
+        "topic": "Liên từ: 因为...所以...",
+        "structure": "因为 + Nguyên nhân, 所以 + Kết quả",
+        "vi": "Vì anh ấy rất thông minh nên anh ấy học rất nhanh.",
+        "zh": "因为他很聪明，所以他学得很快。",
+        "pinyin": "Yīnwèi tā hěn cōngming, suǒyǐ tā xué de hěn kuài."
+      },
+      {
+        "id": "tr_hsk5_16",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Bạn giỏi hơn anh ấy.",
+        "zh": "你比他厉害。",
+        "pinyin": "Nǐ bǐ tā lìhai."
+      },
+      {
+        "id": "tr_hsk5_17",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Bố tôi lớn hơn bố bạn.",
+        "zh": "我爸爸比你爸爸大。",
+        "pinyin": "Wǒ bàba bǐ nǐ bàba dà."
+      },
+      {
+        "id": "tr_hsk5_18",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Em trai tôi lười hơn tôi.",
+        "zh": "我弟弟比我懒。",
+        "pinyin": "Wǒ dìdi bǐ wǒ lǎn."
+      },
+      {
+        "id": "tr_hsk5_19",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Chị gái tôi siêng năng hơn tôi.",
+        "zh": "我姐姐比我勤奋。",
+        "pinyin": "Wǒ jiějie bǐ wǒ qínfèn."
+      },
+      {
+        "id": "tr_hsk5_20",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Em gái tôi xinh đẹp hơn em gái bạn.",
+        "zh": "我妹妹比你妹妹漂亮。",
+        "pinyin": "Wǒ mèimei bǐ nǐ mèimei piàoliang."
+      },
+      {
+        "id": "tr_hsk5_21",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Anh ấy cao hơn tôi, nhưng tôi đẹp trai hơn anh ấy.",
+        "zh": "他比我高，但是我比他帅。",
+        "pinyin": "Tā bǐ wǒ gāo, dànshì wǒ bǐ tā shuài."
+      },
+      {
+        "id": "tr_hsk5_22",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Chị gái tôi gầy hơn tôi 5 cân, dáng người của chị ấy rất thon thả.",
+        "zh": "姐姐比我瘦五斤，她的身材很苗条。",
+        "pinyin": "Jiějie bǐ wǒ shòu wǔ jīn, tā de shēncái hěn miáotiao."
+      },
+      {
+        "id": "tr_hsk5_23",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Anh trai tôi cao hơn tôi một chút, khoảng 5 cm.",
+        "zh": "我哥哥比我高一点儿，大概五厘米。",
+        "pinyin": "Wǒ gēge bǐ wǒ gāo yīdiǎnr, dàgài wǔ límǐ."
+      },
+      {
+        "id": "tr_hsk5_24",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Cô ấy thấp hơn tôi nhiều, nhưng cô ấy rất dễ thương.",
+        "zh": "她比我矮得多，但是她很可爱。",
+        "pinyin": "Tā bǐ wǒ ǎi de duō, dànshì tā hěn kě'ài."
+      },
+      {
+        "id": "tr_hsk5_25",
+        "hsk": 5,
+        "topic": "So sánh nâng cao đa vế",
+        "structure": "A 比 B + Tính từ + số lượng/mức độ",
+        "vi": "Bạn đừng ăn vặt nữa, dạo này bạn mập hơn trước nhiều rồi.",
+        "zh": "你不要吃零食了，你最近比以前胖多了。",
+        "pinyin": "Nǐ búyào chī língshí le, nǐ zuìjìn bǐ yǐqián pàng duō le."
+      },
+      {
+        "id": "tr_hsk5_26",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Anh ấy nói tiếng Trung rất lưu loát.",
+        "zh": "他说汉语说得很流利。",
+        "pinyin": "Tā shuō Hànyǔ shuō de hěn liúlì."
+      },
+      {
+        "id": "tr_hsk5_27",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Hôm nay em gái thức dậy rất sớm.",
+        "zh": "今天妹妹起得很早。",
+        "pinyin": "Jīntiān mèimei qǐ de hěn zǎo."
+      },
+      {
+        "id": "tr_hsk5_28",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Anh ấy chạy rất nhanh, tôi đuổi không kịp.",
+        "zh": "他跑得很快，我追不上。",
+        "pinyin": "Tā pǎo de hěn kuài, wǒ zhuī bu shàng."
+      },
+      {
+        "id": "tr_hsk5_29",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Mẹ nấu món này ngon thật đấy.",
+        "zh": "妈妈做这个菜做得真好吃。",
+        "pinyin": "Māma zuò zhège cài zuò de zhēn hǎochī."
+      },
+      {
+        "id": "tr_hsk5_30",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Bạn viết chữ Hán rất đẹp.",
+        "zh": "你写汉字写得很漂亮。",
+        "pinyin": "Nǐ xiě Hànzì xiě de hěn piàoliang."
+      },
+      {
+        "id": "tr_hsk5_31",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Hôm qua anh ấy uống rất nhiều rượu.",
+        "zh": "他昨天喝酒喝得很多。",
+        "pinyin": "Tā zuótiān hējiǔ hē de hěn duō."
+      },
+      {
+        "id": "tr_hsk5_32",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Bọn trẻ cười nói vô cùng vui vẻ.",
+        "zh": "孩子们说笑得很开心。",
+        "pinyin": "Háizimen shuōxiào de hěn kāixīn."
+      },
+      {
+        "id": "tr_hsk5_33",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Anh ấy chuẩn bị bài thi rất chu đáo.",
+        "zh": "他准备考试准备得很周到。",
+        "pinyin": "Tā zhǔnbèi kǎoshì zhǔnbèi de hěn zhōudào."
+      },
+      {
+        "id": "tr_hsk5_34",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Công việc này anh ấy làm rất cẩn thận.",
+        "zh": "这份工作他做得非常认真。",
+        "pinyin": "Zhè fèn gōngzuò tā zuò de fēicháng rènzhēn."
+      },
+      {
+        "id": "tr_hsk5_35",
+        "hsk": 5,
+        "topic": "Bổ ngữ trình độ / kết quả",
+        "structure": "Động từ + 得 + Tính từ/Trạng từ",
+        "vi": "Hôm nay chúng tôi chơi rất vui.",
+        "zh": "今天我们玩得很愉快。",
+        "pinyin": "Jīntiān wǒmen wán de hěn yúkuài."
+      },
+      {
+        "id": "tr_hsk5_36",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Hôm nay tôi một chút cũng không mệt.",
+        "zh": "今天我一点儿也不累。",
+        "pinyin": "Jīntiān wǒ yìdiǎnr yě bú lèi."
+      },
+      {
+        "id": "tr_hsk5_37",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Anh ấy một chút tiền cũng không có.",
+        "zh": "他一点儿钱也没有。",
+        "pinyin": "Tā yìdiǎnr qián yě méiyǒu."
+      },
+      {
+        "id": "tr_hsk5_38",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Món này một chút cũng không cay, bạn nếm thử đi.",
+        "zh": "这个菜一点儿都不辣，你尝尝吧。",
+        "pinyin": "Zhège cài yìdiǎnr dōu bù là, nǐ chángchang ba."
+      },
+      {
+        "id": "tr_hsk5_39",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Bộ phim này tôi một chút cũng không có hứng thú.",
+        "zh": "这部电影我一点儿兴趣也没有。",
+        "pinyin": "Zhè bù diànyǐng wǒ yìdiǎnr xìngqù yě méiyǒu."
+      },
+      {
+        "id": "tr_hsk5_40",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Tôi một chút cũng không hiểu ý của anh ấy.",
+        "zh": "我一点儿也不懂他的意思。",
+        "pinyin": "Wǒ yìdiǎnr yě bù dǒng tā de yìsi."
+      },
+      {
+        "id": "tr_hsk5_41",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Trời lạnh thế này mà anh ấy một chút cũng không thấy lạnh.",
+        "zh": "这么冷的天，他一点儿都不觉得冷。",
+        "pinyin": "Zhème lěng de tiān, tā yìdiǎnr dōu bù juéde lěng."
+      },
+      {
+        "id": "tr_hsk5_42",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Chuyện này tôi một chút cũng chưa nghe nói qua.",
+        "zh": "这件事我一点儿也没听说过。",
+        "pinyin": "Zhè jiàn shì wǒ yìdiǎnr yě méi tīngshuō guo."
+      },
+      {
+        "id": "tr_hsk5_43",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Căn phòng này một chút bụi cũng không có, rất sạch sẽ.",
+        "zh": "这个房间一点儿灰尘也没有，很干净。",
+        "pinyin": "Zhège fángjiān yìdiǎnr huīchén yě méiyǒu, hěn gānjìng."
+      },
+      {
+        "id": "tr_hsk5_44",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Anh ấy một chút cũng không lo lắng cho kỳ thi.",
+        "zh": "他一点儿也不担心这次考试。",
+        "pinyin": "Tā yìdiǎnr yě bù dānxīn zhè cì kǎoshì."
+      },
+      {
+        "id": "tr_hsk5_45",
+        "hsk": 5,
+        "topic": "Phủ định hoàn toàn",
+        "structure": "一点儿也/都 + 不/没 + Tính từ/Động từ",
+        "vi": "Trong tủ lạnh một chút đồ ăn cũng không còn.",
+        "zh": "冰箱里一点儿吃的都没有了。",
+        "pinyin": "Bīngxiāng lǐ yìdiǎnr chī de dōu méiyǒu le."
+      },
+      {
+        "id": "tr_hsk5_46",
+        "hsk": 5,
+        "topic": "Tương quan tăng tiến",
+        "structure": "越...越...",
+        "vi": "Tiếng Trung càng học càng thấy thú vị.",
+        "zh": "汉语越学越有意思。",
+        "pinyin": "Hànyǔ yuè xué yuè yǒu yìsi."
+      },
+      {
+        "id": "tr_hsk5_47",
+        "hsk": 5,
+        "topic": "Tương quan tăng tiến",
+        "structure": "越...越...",
+        "vi": "Gió càng thổi càng to rồi.",
+        "zh": "风越刮越大了。",
+        "pinyin": "Fēng yuè guā yuè dà le."
+      },
+      {
+        "id": "tr_hsk5_48",
+        "hsk": 5,
+        "topic": "Tương quan tăng tiến",
+        "structure": "越...越...",
+        "vi": "Mưa càng lúc càng lớn, chúng ta mau vào nhà đi.",
+        "zh": "雨越下越大了，我们快进屋吧。",
+        "pinyin": "Yǔ yuè xià yuè dà le, wǒmen kuài jìn wū ba."
+      },
+      {
+        "id": "tr_hsk5_49",
+        "hsk": 5,
+        "topic": "Tương quan tăng tiến",
+        "structure": "越...越...",
+        "vi": "Bạn càng nói tôi lại càng không hiểu.",
+        "zh": "你越说我越不明白了。",
+        "pinyin": "Nǐ yuè shuō wǒ yuè bù míngbai le."
+      },
+      {
+        "id": "tr_hsk5_50",
+        "hsk": 5,
+        "topic": "Tương quan tăng tiến",
+        "structure": "越...越...",
+        "vi": "Thời tiết ngày càng ấm áp hơn.",
+        "zh": "天气越来越暖和了。",
+        "pinyin": "Tiānqì yuè lái yuè nuǎnhuo le."
+      }
+    ],
+    "hsk6": [
+      {
+        "id": "tr_hsk6_01",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Bạn hãy mang bài tập nộp cho giáo viên đi.",
+        "zh": "你把作业交给老师吧。",
+        "pinyin": "Nǐ bǎ zuòyè jiāo gěi lǎoshī ba."
+      },
+      {
+        "id": "tr_hsk6_02",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Tôi đã để chìa khóa ở trên bàn trà trong phòng khách rồi.",
+        "zh": "我把钥匙放在客厅的茶几上了。",
+        "pinyin": "Wǒ bǎ yàoshi fàng zài kètīng de chájī shàng le."
+      },
+      {
+        "id": "tr_hsk6_03",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Anh ấy đã uống hết toàn bộ cốc nước trên bàn rồi.",
+        "zh": "他把桌子上的水都喝完了。",
+        "pinyin": "Tā bǎ zhuōzi shàng de shuǐ dōu hē wán le."
+      },
+      {
+        "id": "tr_hsk6_04",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Xin bạn hãy chuyển bản tài liệu này cho giám đốc giúp tôi.",
+        "zh": "请你把这份材料转交给经理。",
+        "pinyin": "Qǐng nǐ bǎ zhè fèn cáiliào zhuǎnjiāo gěi jīnglǐ."
+      },
+      {
+        "id": "tr_hsk6_05",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Mẹ đã giặt sạch sẽ quần áo bẩn rồi.",
+        "zh": "妈妈把脏衣服都洗干净了。",
+        "pinyin": "Māma bǎ zāng yīfu dōu xǐ gānjìng le."
+      },
+      {
+        "id": "tr_hsk6_06",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Hãy cất tiền cẩn thận, đừng để đánh mất đấy nhé.",
+        "zh": "把钱收好，别弄丢了。",
+        "pinyin": "Bǎ qián shōu hǎo, bié nòng diū le."
+      },
+      {
+        "id": "tr_hsk6_07",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Tôi đã đóng gói đồ đạc xong xuôi, sẵn sàng xuất phát bất cứ lúc nào.",
+        "zh": "我已经把行李收拾好了，随时可以出发。",
+        "pinyin": "Wǒ yǐjīng bǎ xíngli shōushi hǎo le, suíshí kěyǐ chūfā."
+      },
+      {
+        "id": "tr_hsk6_08",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Bạn hãy tắt máy tính đi rồi hãy rời khỏi văn phòng.",
+        "zh": "你把电脑关了再离开办公室。",
+        "pinyin": "Nǐ bǎ diànnǎo guān le zài líkāi bàngōngshì."
+      },
+      {
+        "id": "tr_hsk6_09",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Anh ấy đã giải thích tường tận toàn bộ nguyên nhân vụ việc cho tôi nghe.",
+        "zh": "他把事情的原委清清楚楚地讲给我听了。",
+        "pinyin": "Tā bǎ shìqing de yuánwěi qīngqīng-chǔchǔ de jiǎng gěi wǒ tīng le."
+      },
+      {
+        "id": "tr_hsk6_10",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Bạn đã làm vỡ cốc trà yêu thích nhất của bố rồi kìa.",
+        "zh": "你把爸爸最喜欢的茶杯打碎了。",
+        "pinyin": "Nǐ bǎ bàba zuì xǐhuan de chábēi dǎsuì le."
+      },
+      {
+        "id": "tr_hsk6_11",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Tôi đã gửi bản kế hoạch qua hòm thư điện tử cho anh ấy rồi.",
+        "zh": "我已经把方案通过电子邮件发给他了。",
+        "pinyin": "Wǒ yǐjīng bǎ fāng'àn tōngguò diànzǐ yóujiàn fā gěi tā le."
+      },
+      {
+        "id": "tr_hsk6_12",
+        "hsk": 6,
+        "topic": "Câu chữ 把 (Xử lý)",
+        "structure": "Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả/Thành phần khác",
+        "vi": "Hãy dịch câu này sang tiếng Việt giúp tôi với.",
+        "zh": "请帮我把这句话翻译成越南语。",
+        "pinyin": "Qǐng bāng wǒ bǎ zhè jù huà fānyì chéng Yuènányǔ."
+      },
+      {
+        "id": "tr_hsk6_13",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Ví tiền của anh ấy bị kẻ trộm móc mất trên xe buýt rồi.",
+        "zh": "他的钱包在公交车上被小偷给偷走了。",
+        "pinyin": "Tā de qiánbāo zài gōngjiāochē shàng bèi xiǎotōu gěi tōu zǒu le."
+      },
+      {
+        "id": "tr_hsk6_14",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Bánh ngọt trên bàn bị em trai ăn sạch sành sanh rồi.",
+        "zh": "桌上的蛋糕被弟弟吃得干干净净。",
+        "pinyin": "Zhuō shàng de dàngāo bèi dìdi chī de gān-gānjìng-jìng."
+      },
+      {
+        "id": "tr_hsk6_15",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Kế hoạch này đã được ban lãnh đạo công ty phê duyệt.",
+        "zh": "这个计划已经被公司领导批准了。",
+        "pinyin": "Zhège jìhuà yǐjīng bèi gōngsī lǐngdǎo pīzhǔn le."
+      },
+      {
+        "id": "tr_hsk6_16",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Anh ấy bị sếp phê bình vì đi làm muộn.",
+        "zh": "他因为上班迟到而被老板批评了。",
+        "pinyin": "Tā yīnwèi shàngbān chídào ér bèi lǎobǎn pīpíng le."
+      },
+      {
+        "id": "tr_hsk6_17",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Xe đạp của tôi bị người khác mượn đi mất rồi.",
+        "zh": "我的自行车被别人借走了。",
+        "pinyin": "Wǒ de zìxíngchē bèi biérén jiè zǒu le."
+      },
+      {
+        "id": "tr_hsk6_18",
+        "hsk": 6,
+        "topic": "Câu chữ 被 (Bị động)",
+        "structure": "Chủ ngữ + 被 + Tân ngữ + Động từ + Thành phần khác",
+        "vi": "Quần áo bị nước mưa làm ướt sũng rồi.",
+        "zh": "衣服被雨水淋湿了。",
+        "pinyin": "Yīfu bèi yǔshuǐ línshī le."
+      },
+      {
+        "id": "tr_hsk6_19",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Cậu ta bây giờ không nhà, không xe, không tương lai, ai dám lấy cậu ta chứ.",
+        "zh": "他现在没房没车没前途，谁敢嫁给他啊。",
+        "pinyin": "Tā xiànzài méi fáng méi chē méi qiántú, shéi gǎn jià gěi tā a."
+      },
+      {
+        "id": "tr_hsk6_20",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Tháng này mua sắm quá tay rồi, những ngày còn lại đành phải ăn đất thôi.",
+        "zh": "这个月花销太大，接下来的日子只能吃土了。",
+        "pinyin": "Zhège yuè huāxiāo tài dà, jiēxiàlai de rìzi zhǐ néng chītǔ le."
+      },
+      {
+        "id": "tr_hsk6_21",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Tôi lười đôi co với cậu ta, cậu ta nói gì thì tùy cậu ta.",
+        "zh": "我懒得跟他争论，他爱怎么说就怎么说吧。",
+        "pinyin": "Wǒ lǎnde gēn tā zhēnglùn, tā ài zěnme shuō jiù zěnme shuō ba."
+      },
+      {
+        "id": "tr_hsk6_22",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Hôm nay tôi mời, bạn cứ gọi món tùy ý nhé.",
+        "zh": "今天我请客，你随便点吧。",
+        "pinyin": "Jīntiān wǒ qǐngkè, nǐ suíbiàn diǎn ba."
+      },
+      {
+        "id": "tr_hsk6_23",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Hóa ra hôm nay là sinh nhật của cô ấy, thảo nào cô ấy vui mừng đến vậy.",
+        "zh": "原来今天是她的生日，怪不得她这么高兴。",
+        "pinyin": "Yuánlái jīntiān shì tā de shēngrì, guàibude tā zhème gāoxìng."
+      },
+      {
+        "id": "tr_hsk6_24",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Lúc bạn đi siêu thị thì tiện thể mua giúp tôi chai nước tương nhé.",
+        "zh": "你去超市的时候顺便帮我买瓶酱油吧。",
+        "pinyin": "Nǐ qù chāoshì de shíhou shùnbiàn bāng wǒ mǎi píng jiàngyóu ba."
+      },
+      {
+        "id": "tr_hsk6_25",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Theo tôi thấy, lần này cơ hội thăng chức của anh ấy là mười mươi rồi.",
+        "zh": "依我看，这次他升职的机会是十拿九稳了。",
+        "pinyin": "Yī wǒ kàn, zhè cì tā shēngzhí de jīhuì shì shí ná jiǔ wěn le."
+      },
+      {
+        "id": "tr_hsk6_26",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Lời đồn trên mạng chưa chắc đã là sự thật đâu.",
+        "zh": "网上的传闻不见得都是真的。",
+        "pinyin": "Wǎngshàng de chuánwén bú jiànde dōu shì zhēn de."
+      },
+      {
+        "id": "tr_hsk6_27",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Vừa nghe tin bộ phim công chiếu, anh ấy liền không thể chờ đợi thêm mà đi mua vé ngay.",
+        "zh": "一听说电影上映，他就迫不及待地去买票了。",
+        "pinyin": "Yì tīngshuō diànyǐng shàngyìng, tā jiù pòbùjídài de qù mǎi piào le."
+      },
+      {
+        "id": "tr_hsk6_28",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Làm bất cứ việc gì cũng phải toàn tâm toàn ý, không được nửa vời.",
+        "zh": "做任何事情都要一心一意，不能三心二意。",
+        "pinyin": "Zuò rènhé shìqing dōu yào yìxīn-yíyì, bù néng sānxīn-èryì."
+      },
+      {
+        "id": "tr_hsk6_29",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Cuộc sống đại học phong phú đa dạng khiến tôi học hỏi được rất nhiều điều bổ ích.",
+        "zh": "丰富多彩的大学生活让我学到了很多有用的东西。",
+        "pinyin": "Fēngfù-duōcǎi de dàxué shēnghuó ràng wǒ xué dào le hěn duō yǒuyòng de dōngxi."
+      },
+      {
+        "id": "tr_hsk6_30",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Ưu điểm của phương án này là hiển nhiên, không cần phải bàn cãi thêm.",
+        "zh": "这个方案的优势是显而易见的，无需多言。",
+        "pinyin": "Zhège fāng'àn de yōushì shì xiǎn'éryìjiàn de, wúxū duōyán."
+      },
+      {
+        "id": "tr_hsk6_31",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Chúng tôi đã cùng nhau vượt qua bao nhiêu sóng gió gian truân rồi.",
+        "zh": "我们已经共同经历过了无数的风风雨雨。",
+        "pinyin": "Wǒmen yǐjīng gòngtóng jīnglì guo le wúshù de fēngfēng-yǔyǔ."
+      },
+      {
+        "id": "tr_hsk6_32",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Thời gian như thoi đưa, chớp mắt một cái chúng tôi đã tốt nghiệp được mười năm.",
+        "zh": "光阴似箭，转眼间我们已经毕业十年了。",
+        "pinyin": "Guāngyīn sì jiàn, zhuǎnyǎn jiān wǒmen yǐjīng bìyè shí nián le."
+      },
+      {
+        "id": "tr_hsk6_33",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Trước những lời đàm tiếu thị phi, cô ấy luôn giữ thái độ bình tĩnh thản nhiên.",
+        "zh": "面对流言蜚语，她始终保持着从容不迫的态度。",
+        "pinyin": "Miànduì liúyán-fēiyǔ, tā shǐzhōng bǎochí zhe cóngróng-búpò de tàidù."
+      },
+      {
+        "id": "tr_hsk6_34",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Cảnh sắc nơi đây đẹp như tranh vẽ, khiến du khách lưu luyến không nỡ rời đi.",
+        "zh": "这里的景色如诗如画，令人流连忘返。",
+        "pinyin": "Zhèlǐ de jǐngsè rú shī rú huà, lìng rén liúlián-wàngfǎn."
+      },
+      {
+        "id": "tr_hsk6_35",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Bác sĩ đã tận tình cứu chữa, cuối cùng cứu được người bệnh thoát khỏi nguy kịch.",
+        "zh": "医生竭尽全力救治，终于使病人转危为安。",
+        "pinyin": "Yīshēng jiéjìn quánlì jiùzhì, zhōngyú shǐ bìngrén zhuǎn wēi wéi ān."
+      },
+      {
+        "id": "tr_hsk6_36",
+        "hsk": 6,
+        "topic": "Khẩu ngữ & Thành ngữ đời sống",
+        "structure": "Thành ngữ & Khẩu ngữ",
+        "vi": "Người trẻ tuổi nên dám nghĩ dám làm, không nên do dự chần chừ bỏ lỡ cơ hội.",
+        "zh": "年轻人应该敢想敢干，切莫犹豫不决而错失良机。",
+        "pinyin": "Niánqīngrén yīnggāi gǎn xiǎng gǎn gàn, qiè mò yóuyù-bùjué ér cuòshī liángjī."
+      },
+      {
+        "id": "tr_hsk6_37",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "哪怕...也...",
+        "vi": "Dù khó khăn lớn đến mấy, tôi cũng quyết không bao giờ bỏ cuộc.",
+        "zh": "哪怕遇到再大的困难，我也绝不放弃。",
+        "pinyin": "Nǎpà yù dào zài dà de kùnnan, wǒ yě jué bù fàngqì."
+      },
+      {
+        "id": "tr_hsk6_38",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "哪怕...也...",
+        "vi": "Dù chỉ còn một tia hy vọng mong manh, chúng tôi cũng phải nỗ lực hết mình.",
+        "zh": "哪怕只有一线希望，我们也要全力以赴。",
+        "pinyin": "Nǎpà zhǐyǒu yí xiàn xīwàng, wǒmen yě yào quánlì yǐ fù."
+      },
+      {
+        "id": "tr_hsk6_39",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "哪怕...也...",
+        "vi": "Dù công việc này cực khổ hơn nữa, anh ấy cũng tình nguyện nhận làm.",
+        "zh": "哪怕这份工作再辛苦，他也心甘情愿地接受。",
+        "pinyin": "Nǎpà zhè fèn gōngzuò zài xīnkǔ, tā yě xīngān-qíngyuàn de jiēshòu."
+      },
+      {
+        "id": "tr_hsk6_40",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "哪怕...也...",
+        "vi": "Dù trời mưa gió bão bùng, anh ấy cũng nhất định sẽ đến đón bạn.",
+        "zh": "哪怕狂风暴雨，他也一定会来接你。",
+        "pinyin": "Nǎpà kuángfēng-bàoyǔ, tā yě yídìng huì lái jiē nǐ."
+      },
+      {
+        "id": "tr_hsk6_41",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "哪怕...也...",
+        "vi": "Dù phải trả giá đắt thế nào, chúng ta cũng phải bảo vệ sự thật.",
+        "zh": "哪怕付出再大的代价，我们也要捍卫真相。",
+        "pinyin": "Nǎpà fùchū zài dà de dàijià, wǒmen yě yào hànwèi zhēnxiàng."
+      },
+      {
+        "id": "tr_hsk6_42",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "无论/不管...都...",
+        "vi": "Bất kể ai khuyên bảo, anh ấy cũng kiên quyết không chịu thay đổi quyết định.",
+        "zh": "无论谁来劝说，他也坚决不肯改变决定。",
+        "pinyin": "Wúlùn shéi lái quànshuō, tā yě jiānjué bù kěn gǎibiàn juédìng."
+      },
+      {
+        "id": "tr_hsk6_43",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "无论/不管...都...",
+        "vi": "Dù thời tiết có khắc nghiệt ra sao, các công nhân vẫn kiên trì thi công.",
+        "zh": "不管天气多么恶劣，工人们依然坚持施工。",
+        "pinyin": "Bùguǎn tiānqì duōme èliè, gōngrénmen yīrán jiānchí shīgōng."
+      },
+      {
+        "id": "tr_hsk6_44",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "无论/不管...都...",
+        "vi": "Bất luận bạn đi đến phương trời nào, quê hương vẫn là nơi ấm áp nhất.",
+        "zh": "无论你走到天涯海角，家乡始终是最温暖的地方。",
+        "pinyin": "Wúlùn nǐ zǒu dào tiānyá-hǎijiǎo, jiāxiāng shǐzhōng shì zuì wēnnuǎn de dìfang."
+      },
+      {
+        "id": "tr_hsk6_45",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "无论/不管...都...",
+        "vi": "Cho dù tương lai gặp phải bao nhiêu trắc trở, chúng ta cũng hãy sát cánh cùng nhau.",
+        "zh": "不管未来遇到多少挫折，我们都要风雨同舟。",
+        "pinyin": "Bùguǎn wèilái yù dào duōshao cuòzhé, wǒmen dōu yào fēngyǔ-tóngzhōu."
+      },
+      {
+        "id": "tr_hsk6_46",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "无论/不管...都...",
+        "vi": "Dù trong hoàn cảnh nào, chúng ta cũng cần phải giữ vững lòng tự trọng.",
+        "zh": "无论在什么情况下，我们都应当保持自尊与自爱。",
+        "pinyin": "Wúlùn zài shénme qíngkuàng xià, wǒmen dōu yīngdāng bǎochí zìzūn yǔ zì'ài."
+      },
+      {
+        "id": "tr_hsk6_47",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "宁可...也不...",
+        "vi": "Tôi thà chịu cực khổ một chút chứ quyết không làm điều trái với lương tâm.",
+        "zh": "我宁可自己吃点苦，也绝不做违背良心的事情。",
+        "pinyin": "Wǒ nìngkě zìjǐ chī diǎnr kǔ, yě jué bú zuò wéibèi liángxīn de shìqing."
+      },
+      {
+        "id": "tr_hsk6_48",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "宁可...也不...",
+        "vi": "Anh ấy thà thức trắng cả đêm hoàn thành công việc chứ không chịu nộp bài muộn.",
+        "zh": "他宁可通宵达旦地工作，也不愿意拖延提交报告。",
+        "pinyin": "Tā nìngkě tōngxiāo-dádàn de gōngzuò, yě bú yuànyì tuōyán tíjiāo bàogào."
+      },
+      {
+        "id": "tr_hsk6_49",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "宁可...也不...",
+        "vi": "Cô ấy thà đi bộ về nhà chứ không muốn ngồi chung xe với người xấu tính đó.",
+        "zh": "她宁可走路回家，也不想跟那个讨厌的人坐同一辆车。",
+        "pinyin": "Tā nìngkě zǒulù huí jiā, yě bù xiǎng gēn nà ge tǎoyàn de rén zuò tóng yí liàng chē."
+      },
+      {
+        "id": "tr_hsk6_50",
+        "hsk": 6,
+        "topic": "Câu điều kiện & Nhượng bộ phức",
+        "structure": "宁可...也不...",
+        "vi": "Chúng ta thà chuẩn bị kỹ lưỡng từ trước còn hơn lâm vào thế bị động khi xảy ra sự cố.",
+        "zh": "我们宁可提前做好万全准备，也不要事到临头手忙脚乱。",
+        "pinyin": "Wǒmen nìngkě tíqián zuò hǎo wànquán zhǔnbèi, yě bú yào shìdàolíntóu shǒumáng-jiǎoluàn."
+      }
+    ]
+  },
+  "hsk5Sample": [
+    {
+      "word": "唉",
+      "pinyin": "āi",
+      "meaning": "thán từ (ừ, ơ, dạ); thở dài"
+    },
+    {
+      "word": "爱护",
+      "pinyin": "ài hù",
+      "meaning": "yêu quý, bảo vệ, nâng niu, trân trọng"
+    },
+    {
+      "word": "爱惜",
+      "pinyin": "ài xī",
+      "meaning": "quý trọng, nâng niu, tiết kiệm (sử dụng)"
+    },
+    {
+      "word": "爱心",
+      "pinyin": "ài xīn",
+      "meaning": "lòng nhân ái, lòng trắc ẩn; lượng từ: mảnh/tấm [piàn]"
+    },
+    {
+      "word": "安慰",
+      "pinyin": "ān wèi",
+      "meaning": "an ủi, vỗ về; lượng từ: cái [gè]"
+    },
+    {
+      "word": "安装",
+      "pinyin": "ān zhuāng",
+      "meaning": "lắp đặt, lắp ráp; sự lắp đặt"
+    },
+    {
+      "word": "岸",
+      "pinyin": "àn",
+      "meaning": "bờ, bãi biển, bờ biển; lượng từ: cái [gè]"
+    },
+    {
+      "word": "把握",
+      "pinyin": "bǎ wò",
+      "meaning": "nắm bắt; sự nắm chắc, sự tự tin, chắc chắn (về kết quả)"
+    },
+    {
+      "word": "摆",
+      "pinyin": "bǎi",
+      "meaning": "sắp xếp, trưng bày, bày biện; đưa qua đưa lại; con lắc"
+    },
+    {
+      "word": "班主任",
+      "pinyin": "bān zhǔ rèn",
+      "meaning": "giáo viên chủ nhiệm lớp"
+    },
+    {
+      "word": "办理",
+      "pinyin": "bàn lǐ",
+      "meaning": "giải quyết, xử lý, tiến hành"
+    },
+    {
+      "word": "棒",
+      "pinyin": "bàng",
+      "meaning": "cái gậy; giỏi, cừ khôi, tuyệt vời, mạnh mẽ"
+    },
+    {
+      "word": "傍晚",
+      "pinyin": "bàng wǎn",
+      "meaning": "buổi chiều tối, hoàng hôn, lúc chạng vạng"
+    },
+    {
+      "word": "包裹",
+      "pinyin": "bāo guǒ",
+      "meaning": "bọc lại, gói ghém; bưu kiện, gói đồ; lượng từ: cái [gè]"
+    },
+    {
+      "word": "包含",
+      "pinyin": "bāo hán",
+      "meaning": "bao hàm, chứa đựng, bao gồm"
+    },
+    {
+      "word": "包子",
+      "pinyin": "bāo zi",
+      "meaning": "bánh bao; lượng từ: cái [gè]"
+    },
+    {
+      "word": "薄",
+      "pinyin": "báo",
+      "meaning": "mỏng; hững hờ, lạnh nhạt; yếu; nhạt; cằn cỗi"
+    },
+    {
+      "word": "宝贝",
+      "pinyin": "bǎo bèi",
+      "meaning": "vật quý, báu vật; cục cưng, bảo bối; vỏ ốc cowry"
+    },
+    {
+      "word": "宝贵",
+      "pinyin": "bǎo guì",
+      "meaning": "quý giá, có giá trị; trân trọng"
+    },
+    {
+      "word": "保持",
+      "pinyin": "bǎo chí",
+      "meaning": "giữ gìn, duy trì, bảo quản"
+    },
+    {
+      "word": "保存",
+      "pinyin": "bǎo cún",
+      "meaning": "bảo tồn, giữ gìn, lưu trữ (tệp tin...)"
+    },
+    {
+      "word": "保留",
+      "pinyin": "bǎo liú",
+      "meaning": "giữ lại, bảo lưu, bảo quản; sự bảo lưu; giữ ý kiến"
+    },
+    {
+      "word": "保险",
+      "pinyin": "bǎo xiǎn",
+      "meaning": "bảo hiểm; an toàn, chắc chắn; lượng từ: tờ/phần [fèn]"
+    },
+    {
+      "word": "报告",
+      "pinyin": "bào gào",
+      "meaning": "báo cáo, thông báo; bài phát biểu, bài thuyết trình"
+    },
+    {
+      "word": "悲观",
+      "pinyin": "bēi guān",
+      "meaning": "bi quan"
+    },
+    {
+      "word": "被子",
+      "pinyin": "bèi zi",
+      "meaning": "chăn, mền; lượng từ: cái/chiếc [chuáng]"
+    },
+    {
+      "word": "背",
+      "pinyin": "bèi",
+      "meaning": "lưng; quay lưng; giấu giếm; học thuộc lòng, nhớ nhập tâm; xui xẻo; nặng tai"
+    },
+    {
+      "word": "背景",
+      "pinyin": "bèi jǐng",
+      "meaning": "bối cảnh, phông nền, ngữ cảnh; lượng từ: loại [zhǒng]"
+    },
+    {
+      "word": "本科",
+      "pinyin": "běn kē",
+      "meaning": "hệ đại học, bậc cử nhân"
+    },
+    {
+      "word": "本领",
+      "pinyin": "běn lǐng",
+      "meaning": "kỹ năng, bản lĩnh, năng lực; lượng từ: mục, cái [gè]"
+    },
+    {
+      "word": "本质",
+      "pinyin": "běn zhì",
+      "meaning": "bản chất, bản tính, phẩm chất nội tại"
+    },
+    {
+      "word": "比例",
+      "pinyin": "bǐ lì",
+      "meaning": "tỷ lệ, quy mô"
+    },
+    {
+      "word": "比如",
+      "pinyin": "bǐ rú",
+      "meaning": "ví dụ, chẳng hạn như"
+    },
+    {
+      "word": "彼此",
+      "pinyin": "bǐ cǐ",
+      "meaning": "lẫn nhau, đôi bên"
+    },
+    {
+      "word": "必然",
+      "pinyin": "bì rán",
+      "meaning": "tất yếu, chắc chắn; tính tất yếu"
+    },
+    {
+      "word": "必需",
+      "pinyin": "bì xū",
+      "meaning": "cần thiết, thiết yếu, bắt buộc phải có"
+    },
+    {
+      "word": "必要",
+      "pinyin": "bì yào",
+      "meaning": "cần thiết, thiết yếu, không thể thiếu"
+    },
+    {
+      "word": "毕竟",
+      "pinyin": "bì jìng",
+      "meaning": "rốt cuộc, xét cho cùng, suy cho cùng"
+    },
+    {
+      "word": "避免",
+      "pinyin": "bì miǎn",
+      "meaning": "tránh, né tránh, phòng ngừa"
+    },
+    {
+      "word": "鞭炮",
+      "pinyin": "biān pào",
+      "meaning": "pháo, tràng pháo; lượng từ: chiếc/quả [méi]"
+    },
+    {
+      "word": "编辑",
+      "pinyin": "biān jí",
+      "meaning": "chỉnh sửa, biên tập; biên tập viên"
+    },
+    {
+      "word": "便",
+      "pinyin": "biàn",
+      "meaning": "bình thường, đơn giản; thuận tiện; thì, liền; đại tiện, tiểu tiện"
+    },
+    {
+      "word": "辩论",
+      "pinyin": "biàn lùn",
+      "meaning": "tranh luận, tranh cãi; lượng từ: trận, lần [cì]"
+    },
+    {
+      "word": "标点",
+      "pinyin": "biāo diǎn",
+      "meaning": "dấu câu; đánh dấu câu; lượng từ: cái [gè]"
+    },
+    {
+      "word": "标志",
+      "pinyin": "biāo zhì",
+      "meaning": "biểu tượng, ký hiệu, dấu hiệu; tượng trưng cho, đánh dấu"
+    },
+    {
+      "word": "表面",
+      "pinyin": "biǎo miàn",
+      "meaning": "bề mặt, bề ngoài, diện mạo"
+    },
+    {
+      "word": "表明",
+      "pinyin": "biǎo míng",
+      "meaning": "biểu thị, làm rõ, chứng tỏ, chỉ ra"
+    },
+    {
+      "word": "表情",
+      "pinyin": "biǎo qíng",
+      "meaning": "biểu cảm khuôn mặt, nét mặt; biểu lộ cảm xúc"
+    },
+    {
+      "word": "表现",
+      "pinyin": "biǎo xiàn",
+      "meaning": "thể hiện, biểu hiện, khoe khoang; hành vi, sự thể hiện"
+    },
+    {
+      "word": "丙",
+      "pinyin": "bǐng",
+      "meaning": "thứ ba trong thiên can; chữ C hoặc số III"
+    },
+    {
+      "word": "病毒",
+      "pinyin": "bìng dú",
+      "meaning": "vi-rút"
+    },
+    {
+      "word": "玻璃",
+      "pinyin": "bō li",
+      "meaning": "kính, thủy tinh; ni-lông, nhựa; lượng từ: tấm, miếng [kuài]"
+    },
+    {
+      "word": "博物馆",
+      "pinyin": "bó wù guǎn",
+      "meaning": "viện bảo tàng"
+    },
+    {
+      "word": "脖子",
+      "pinyin": "bó zi",
+      "meaning": "cổ; lượng từ: cái [gè]"
+    },
+    {
+      "word": "不必",
+      "pinyin": "bù bì",
+      "meaning": "không cần, không thiết phải"
+    },
+    {
+      "word": "不断",
+      "pinyin": "bù duàn",
+      "meaning": "không ngừng, liên tục, liên miên"
+    },
+    {
+      "word": "不见得",
+      "pinyin": "bù jiàn de",
+      "meaning": "chưa chắc, chưa hẳn đã"
+    },
+    {
+      "word": "不耐烦",
+      "pinyin": "bù nài fán",
+      "meaning": "mất kiên nhẫn, sốt ruột"
+    },
+    {
+      "word": "不要紧",
+      "pinyin": "bù yào jǐn",
+      "meaning": "không quan trọng, không sao, không nghiêm trọng"
+    },
+    {
+      "word": "补充",
+      "pinyin": "bǔ chōng",
+      "meaning": "bổ sung, thêm vào; phần bổ sung; lượng từ: cái [gè]"
+    },
+    {
+      "word": "不安",
+      "pinyin": "bù ān",
+      "meaning": "bất an, không yên tâm, lo lắng, bồn chồn"
+    },
+    {
+      "word": "不得了",
+      "pinyin": "bù dé liǎo",
+      "meaning": "vô cùng, cực kỳ; kinh khủng, nguy hiểm"
+    },
+    {
+      "word": "不好意思",
+      "pinyin": "bù hǎo yì si",
+      "meaning": "ngượng ngùng, xấu hổ; xin lỗi (vì làm phiền)"
+    },
+    {
+      "word": "不免",
+      "pinyin": "bù miǎn",
+      "meaning": "khỏi phải, không tránh khỏi"
+    },
+    {
+      "word": "不然",
+      "pinyin": "bù rán",
+      "meaning": "nếu không, không phải vậy, kẻo"
+    },
+    {
+      "word": "不如",
+      "pinyin": "bù rú",
+      "meaning": "không bằng, kém hơn; chi bằng"
+    },
+    {
+      "word": "不足",
+      "pinyin": "bù zú",
+      "meaning": "không đủ, thiếu sót, không đáng; không thể"
+    },
+    {
+      "word": "布",
+      "pinyin": "bù",
+      "meaning": "vải; công bố, tuyên bố, truyền bá"
+    },
+    {
+      "word": "步骤",
+      "pinyin": "bù zhòu",
+      "meaning": "bước, trình tự, thủ tục"
+    },
+    {
+      "word": "部门",
+      "pinyin": "bù mén",
+      "meaning": "bộ phận, ngành, ban, khoa; lượng từ: cái [gè]"
+    },
+    {
+      "word": "财产",
+      "pinyin": "cái chǎn",
+      "meaning": "tài sản; lượng từ: khoản [bǐ]"
+    },
+    {
+      "word": "踩",
+      "pinyin": "cǎi",
+      "meaning": "dẫm, đạp, bước lên, đạp bàn đạp"
+    },
+    {
+      "word": "采访",
+      "pinyin": "cǎi fǎng",
+      "meaning": "phỏng vấn, thu thập tin tức, tác nghiệp"
+    },
+    {
+      "word": "采取",
+      "pinyin": "cǎi qǔ",
+      "meaning": "áp dụng, tiến hành (biện pháp, chính sách)"
+    },
+    {
+      "word": "彩虹",
+      "pinyin": "cǎi hóng",
+      "meaning": "cầu vòng"
+    },
+    {
+      "word": "参考",
+      "pinyin": "cān kǎo",
+      "meaning": "tham khảo, tham chiếu"
+    },
+    {
+      "word": "参与",
+      "pinyin": "cān yù",
+      "meaning": "tham gia, góp mặt vào"
+    },
+    {
+      "word": "餐厅",
+      "pinyin": "cān tīng",
+      "meaning": "phòng ăn, nhà hàng; lượng từ: gian, nhà [jiā]"
+    },
+    {
+      "word": "残疾",
+      "pinyin": "cán jí",
+      "meaning": "tàn tật, khuyết tật"
+    },
+    {
+      "word": "惭愧",
+      "pinyin": "cán kuì",
+      "meaning": "hổ thẹn, xấu hổ, áy náy"
+    },
+    {
+      "word": "操场",
+      "pinyin": "cāo chǎng",
+      "meaning": "sân vận động, sân thể thao; lượng từ: cái [gè]"
+    },
+    {
+      "word": "操心",
+      "pinyin": "cāo xīn",
+      "meaning": "lo lắng, bận tâm, nhọc lòng"
+    },
+    {
+      "word": "册",
+      "pinyin": "cè",
+      "meaning": "quyển, tập; lượng từ chỉ sách vở"
+    },
+    {
+      "word": "测验",
+      "pinyin": "cè yàn",
+      "meaning": "kiểm tra, bài trắc nghiệm; lượng từ: lần, cái [gè]"
+    },
+    {
+      "word": "厕所",
+      "pinyin": "cè suǒ",
+      "meaning": "nhà vệ sinh; lượng từ: gian, chỗ [chù]"
+    },
+    {
+      "word": "曾经",
+      "pinyin": "céng jīng",
+      "meaning": "từng, đã từng"
+    },
+    {
+      "word": "插",
+      "pinyin": "chā",
+      "meaning": "cắm, chêm, xen vào, nhét vào; tham gia vào"
+    },
+    {
+      "word": "差别",
+      "pinyin": "chā bié",
+      "meaning": "sự khác biệt, khoảng cách"
+    },
+    {
+      "word": "叉子",
+      "pinyin": "chā zi",
+      "meaning": "cái nĩa, cái dĩa; lượng từ: chiếc [bǎ]"
+    },
+    {
+      "word": "拆",
+      "pinyin": "chāi",
+      "meaning": "tháo dỡ, xé mở, bóc"
+    },
+    {
+      "word": "产品",
+      "pinyin": "chǎn pǐn",
+      "meaning": "sản phẩm, hàng hóa; lượng từ: cái [gè]"
+    },
+    {
+      "word": "产生",
+      "pinyin": "chǎn shēng",
+      "meaning": "sinh ra, phát sinh, tạo ra, xuất hiện"
+    },
+    {
+      "word": "长途",
+      "pinyin": "cháng tú",
+      "meaning": "đường dài, cự ly dài"
+    },
+    {
+      "word": "常识",
+      "pinyin": "cháng shí",
+      "meaning": "thường thức, kiến thức thông thường; lượng từ: môn [mén]"
+    },
+    {
+      "word": "抄",
+      "pinyin": "chāo",
+      "meaning": "sao chép, chép lại; đạo văn; tịch thu; đi đường tắt"
+    },
+    {
+      "word": "朝",
+      "pinyin": "cháo",
+      "meaning": "triều đại, triều đình; hướng về, quay về"
+    },
+    {
+      "word": "朝代",
+      "pinyin": "cháo dài",
+      "meaning": "triều đại"
+    },
+    {
+      "word": "炒",
+      "pinyin": "chǎo",
+      "meaning": "xào, rang; đầu cơ, thổi phồng; sa thải"
+    },
+    {
+      "word": "吵架",
+      "pinyin": "chǎo jià",
+      "meaning": "cãi nhau, đấu khẩu; lượng từ: trận [dùn]"
+    },
+    {
+      "word": "车库",
+      "pinyin": "chē kù",
+      "meaning": "gara để xe, nhà để xe"
+    },
+    {
+      "word": "车厢",
+      "pinyin": "chē xiāng",
+      "meaning": "toa tàu, thùng xe; lượng từ: toa [jié]"
+    },
+    {
+      "word": "彻底",
+      "pinyin": "chè dǐ",
+      "meaning": "triệt để, hoàn toàn"
+    },
+    {
+      "word": "沉默",
+      "pinyin": "chén mò",
+      "meaning": "trầm mặc, im lặng, ít nói"
+    },
+    {
+      "word": "趁",
+      "pinyin": "chèn",
+      "meaning": "nhân cơ hội, tranh thủ"
+    },
+    {
+      "word": "称",
+      "pinyin": "chēng",
+      "meaning": "cân (trọng lượng); gọi là, xưng hô; khen ngợi"
+    },
+    {
+      "word": "称呼",
+      "pinyin": "chēng hu",
+      "meaning": "xưng hô; cách gọi"
+    },
+    {
+      "word": "称赞",
+      "pinyin": "chēng zàn",
+      "meaning": "ca ngợi, khen ngợi, tán thưởng"
+    },
+    {
+      "word": "乘",
+      "pinyin": "chéng",
+      "meaning": "đi (phương tiện), cưỡi; tận dụng, nhân cơ hội; nhân (toán học)"
+    },
+    {
+      "word": "承担",
+      "pinyin": "chéng dān",
+      "meaning": "gánh vác, đảm nhận, chịu trách nhiệm"
+    },
+    {
+      "word": "承认",
+      "pinyin": "chéng rèn",
+      "meaning": "thừa nhận, công nhận"
+    },
+    {
+      "word": "承受",
+      "pinyin": "chéng shòu",
+      "meaning": "chịu đựng, gánh chịu, kế thừa"
+    },
+    {
+      "word": "成分",
+      "pinyin": "chéng fèn",
+      "meaning": "thành phần, cấu phần, yếu tố; thành phần xã hội; lượng từ: cái [gè]"
+    },
+    {
+      "word": "成果",
+      "pinyin": "chéng guǒ",
+      "meaning": "thành quả, kết quả đạt được; lượng từ: cái [gè]"
+    },
+    {
+      "word": "成就",
+      "pinyin": "chéng jiù",
+      "meaning": "thành tựu, thành tích; đạt được kết quả; lượng từ: cái [gè]"
+    },
+    {
+      "word": "成立",
+      "pinyin": "chéng lì",
+      "meaning": "thành lập, lập nên; có cơ sở, đứng vững được"
+    },
+    {
+      "word": "成语",
+      "pinyin": "chéng yǔ",
+      "meaning": " thành ngữ; lượng từ: câu, điều [jù]"
+    },
+    {
+      "word": "成长",
+      "pinyin": "chéng zhǎng",
+      "meaning": "trưởng thành, lớn lên; sự lớn lên"
+    },
+    {
+      "word": "程度",
+      "pinyin": "chéng dù",
+      "meaning": "trình độ, mức độ; lượng từ: cái [gè]"
+    },
+    {
+      "word": "程序",
+      "pinyin": "chéng xù",
+      "meaning": "thủ tục, trình tự, chương trình máy tính"
+    },
+    {
+      "word": "诚恳",
+      "pinyin": "chéng kěn",
+      "meaning": "chân thành, thành khẩn, thật thà"
+    },
+    {
+      "word": "吃亏",
+      "pinyin": "chī kuī",
+      "meaning": "chịu thiệt thòi, thua thiệt, chịu kém"
+    },
+    {
+      "word": "持续",
+      "pinyin": "chí xù",
+      "meaning": "tiếp tục, kéo dài, duy trì; tính bền vững"
+    },
+    {
+      "word": "池子",
+      "pinyin": "chí zi",
+      "meaning": "ao, hồ nước nhỏ; lượng từ: cái [gè]"
+    },
+    {
+      "word": "尺子",
+      "pinyin": "chǐ zi",
+      "meaning": "thước kẻ; lượng từ: cây, chiếc [bǎ]"
+    },
+    {
+      "word": "翅膀",
+      "pinyin": "chì bǎng",
+      "meaning": "cánh (chim, máy bay); lượng từ: cái, đôi [duì]"
+    },
+    {
+      "word": "冲",
+      "pinyin": "chōng",
+      "meaning": "đường lớn, tuyến giao thông; xông tới, lao thẳng; xung đột"
+    },
+    {
+      "word": "充电器",
+      "pinyin": "chōng diàn qì",
+      "meaning": "sạc điện, cục sạc"
+    },
+    {
+      "word": "充分",
+      "pinyin": "chōng fèn",
+      "meaning": "đầy đủ, dồi dào, phong phú, triệt để"
+    },
+    {
+      "word": "充满",
+      "pinyin": "chōng mǎn",
+      "meaning": "tràn đầy, chan chứa, ngập tràn"
+    },
+    {
+      "word": "重复",
+      "pinyin": "chóng fù",
+      "meaning": "lặp lại, trùng lặp; lượng từ: cái [gè]"
+    },
+    {
+      "word": "宠物",
+      "pinyin": "chǒng wù",
+      "meaning": "thú cưng, vật nuôi"
+    },
+    {
+      "word": "抽屉",
+      "pinyin": "chōu ti",
+      "meaning": "ngăn kéo"
+    },
+    {
+      "word": "抽象",
+      "pinyin": "chōu xiàng",
+      "meaning": "trừu tượng; sự trừu tượng hóa; lượng từ: loại [zhǒng]"
+    },
+    {
+      "word": "丑",
+      "pinyin": "chǒu",
+      "meaning": "xấu xí, hổ thẹn, ô nhục"
+    },
+    {
+      "word": "臭",
+      "pinyin": "chòu",
+      "meaning": "hôi, thối, bốc mùi khó chịu"
+    },
+    {
+      "word": "出版",
+      "pinyin": "chū bǎn",
+      "meaning": "xuất bản"
+    },
+    {
+      "word": "出口",
+      "pinyin": "chū kǒu",
+      "meaning": "lối ra; xuất khẩu; thốt ra, nói ra; tàu rời cảng; lượng từ: cái [gè]"
+    },
+    {
+      "word": "出色",
+      "pinyin": "chū sè",
+      "meaning": "xuất sắc, kiệt xuất, lỗi lạc"
+    },
+    {
+      "word": "出席",
+      "pinyin": "chū xí",
+      "meaning": "tham dự, có mặt (họp, hội nghị)"
+    },
+    {
+      "word": "初级",
+      "pinyin": "chū jí",
+      "meaning": "sơ cấp, cơ bản, trình độ đầu"
+    },
+    {
+      "word": "除",
+      "pinyin": "chú",
+      "meaning": "loại bỏ, trừ khử, xóa bỏ; chia (toán học); ngoài ra, trừ ra"
+    },
+    {
+      "word": "除非",
+      "pinyin": "chú fēi",
+      "meaning": "trừ phi, chỉ khi, ngoại trừ"
+    },
+    {
+      "word": "除夕",
+      "pinyin": "chú xī",
+      "meaning": "đêm giao thừa"
+    },
+    {
+      "word": "处理",
+      "pinyin": "chǔ lǐ",
+      "meaning": "giải quyết, xử lý, đối phó; lượng từ: cái [gè]"
+    },
+    {
+      "word": "传播",
+      "pinyin": "chuán bō",
+      "meaning": "truyền bá, lan truyền, phát tán"
+    },
+    {
+      "word": "传递",
+      "pinyin": "chuán dì",
+      "meaning": "truyền đạt, chuyển giao, trao tay"
+    },
+    {
+      "word": "传染",
+      "pinyin": "chuán rǎn",
+      "meaning": "lây nhiễm, truyền nhiễm; có tính truyền nhiễm"
+    },
+    {
+      "word": "传说",
+      "pinyin": "chuán shuō",
+      "meaning": "truyền thuyết, lời đồn; nghe nói rằng..."
+    },
+    {
+      "word": "传统",
+      "pinyin": "chuán tǒng",
+      "meaning": "truyền thống; mang tính truyền thống; lượng từ: cái [gè]"
+    },
+    {
+      "word": "窗帘",
+      "pinyin": "chuāng lián",
+      "meaning": "rèm cửa, màn cửa sổ"
+    },
+    {
+      "word": "闯",
+      "pinyin": "chuǎng",
+      "meaning": "xông vào, lao vào, xông pha, xông xáo mạo hiểm"
+    },
+    {
+      "word": "创造",
+      "pinyin": "chuàng zào",
+      "meaning": "sáng tạo, tạo ra, lập nên (kỷ lục)"
+    },
+    {
+      "word": "吹",
+      "pinyin": "chuī",
+      "meaning": "thổi, thổi kèn; khoác lác, huênh hoang; đổ vỡ, hỏng việc"
+    },
+    {
+      "word": "磁带",
+      "pinyin": "cí dài",
+      "meaning": "băng từ, băng cassette; lượng từ: cuộn, hộp [hé]"
+    },
+    {
+      "word": "辞职",
+      "pinyin": "cí zhí",
+      "meaning": "từ chức, xin nghỉ việc"
+    },
+    {
+      "word": "此外",
+      "pinyin": "cǐ wài",
+      "meaning": "ngoài ra, bên cạnh đó, hơn nữa"
+    },
+    {
+      "word": "刺激",
+      "pinyin": "cì jī",
+      "meaning": "kích thích, khiêu khích, làm tổn thương; chất kích thích"
+    },
+    {
+      "word": "次要",
+      "pinyin": "cì yào",
+      "meaning": "thứ yếu, không quan trọng bằng"
+    },
+    {
+      "word": "匆忙",
+      "pinyin": "cōng máng",
+      "meaning": "vội vã, hấp tấp, vội vàng"
+    },
+    {
+      "word": "从此",
+      "pinyin": "cóng cǐ",
+      "meaning": "từ đó về sau, kể từ đây"
+    },
+    {
+      "word": "从而",
+      "pinyin": "cóng ér",
+      "meaning": "từ đó, do đó, nhờ vậy mà"
+    },
+    {
+      "word": "从前",
+      "pinyin": "cóng qián",
+      "meaning": "trước kia, ngày xưa, thuở trước"
+    },
+    {
+      "word": "从事",
+      "pinyin": "cóng shì",
+      "meaning": "làm nghề gì, tham gia, dấn thân vào, hành nghề"
+    },
+    {
+      "word": "醋",
+      "pinyin": "cù",
+      "meaning": "giấm; sự ghen tuông"
+    },
+    {
+      "word": "促进",
+      "pinyin": "cù jìn",
+      "meaning": "thúc đẩy, đẩy mạnh, khích lệ"
+    },
+    {
+      "word": "促使",
+      "pinyin": "cù shǐ",
+      "meaning": "thúc đẩy, thúc giục, khiến cho"
+    },
+    {
+      "word": "催",
+      "pinyin": "cuī",
+      "meaning": "hối thúc, giục giã, giục giém"
+    },
+    {
+      "word": "存",
+      "pinyin": "cún",
+      "meaning": "tồn tại; gửi, tích trữ, lưu giữ"
+    },
+    {
+      "word": "存在",
+      "pinyin": "cún zài",
+      "meaning": "tồn tại; sự tồn tại"
+    },
+    {
+      "word": "错误",
+      "pinyin": "cuò wù",
+      "meaning": "sai lầm, lỗi lầm; sai, không đúng; lượng từ: cái [gè]"
+    },
+    {
+      "word": "措施",
+      "pinyin": "cuò shī",
+      "meaning": "biện pháp, động thái; lượng từ: cái [gè]"
+    },
+    {
+      "word": "答应",
+      "pinyin": "dā ying",
+      "meaning": "đồng ý, hứa hẹn, đáp lời, thưa"
+    },
+    {
+      "word": "达到",
+      "pinyin": "dá dào",
+      "meaning": "đạt đến, đạt được (mục tiêu, mức độ)"
+    },
+    {
+      "word": "打工",
+      "pinyin": "dǎ gōng",
+      "meaning": "làm thêm, làm thuê, làm công nhật"
+    },
+    {
+      "word": "打交道",
+      "pinyin": "dǎ jiāo dào",
+      "meaning": "giao thiệp, tiếp xúc, qua lại với"
+    },
+    {
+      "word": "打喷嚏",
+      "pinyin": "dǎ pēn tì",
+      "meaning": "hắt xì hơi"
+    },
+    {
+      "word": "打听",
+      "pinyin": "dǎ ting",
+      "meaning": "thăm dò, ngóng hỏi, dò hỏi tin tức"
+    },
+    {
+      "word": "打招呼",
+      "pinyin": "dǎ zhāo hu",
+      "meaning": "chào hỏi; báo trước, dặn dò trước"
+    },
+    {
+      "word": "大方",
+      "pinyin": "dà fang",
+      "meaning": "hào phóng, rộng rãi; nhã nhặn, lịch sự, tự nhiên"
+    },
+    {
+      "word": "大象",
+      "pinyin": "dà xiàng",
+      "meaning": "con voi; lượng từ: con [zhī]"
+    },
+    {
+      "word": "大型",
+      "pinyin": "dà xíng",
+      "meaning": "quy mô lớn, cỡ lớn"
+    },
+    {
+      "word": "呆",
+      "pinyin": "dāi",
+      "meaning": "ngốc nghếch, đờ đẫn, ngẩn ngơ; ở lại, trú lại"
+    },
+    {
+      "word": "贷款",
+      "pinyin": "dài kuǎn",
+      "meaning": "tiền vay, khoản vay; cho vay tiền; lượng từ: khoản [bǐ]"
+    },
+    {
+      "word": "待遇",
+      "pinyin": "dài yù",
+      "meaning": "đãi ngộ, lương bổng, chế độ"
+    },
+    {
+      "word": "担任",
+      "pinyin": "dān rèn",
+      "meaning": "đảm nhiệm, giữ chức vụ, đảm nhận"
+    },
+    {
+      "word": "单纯",
+      "pinyin": "dān chún",
+      "meaning": "đơn thuần, ngây thơ, đơn giản"
+    },
+    {
+      "word": "单调",
+      "pinyin": "dān diào",
+      "meaning": " đơn điệu, nhàm chán"
+    },
+    {
+      "word": "单独",
+      "pinyin": "dān dú",
+      "meaning": "đơn độc, một mình, riêng biệt"
+    },
+    {
+      "word": "单位",
+      "pinyin": "dān wèi",
+      "meaning": "đơn vị (đo lường, công tác, cơ quan); lượng từ: cái [gè]"
+    },
+    {
+      "word": "单元",
+      "pinyin": "dān yuán",
+      "meaning": "đơn nguyên, tòa/số nhà, bài học trong sách"
+    },
+    {
+      "word": "耽误",
+      "pinyin": "dān wu",
+      "meaning": "chậm trễ, lỡ làng, làm lỡ việc"
+    },
+    {
+      "word": "胆小鬼",
+      "pinyin": "dǎn xiǎo guǐ",
+      "meaning": "kẻ nhát gan, người hèn nhát"
+    },
+    {
+      "word": "淡",
+      "pinyin": "dàn",
+      "meaning": "nhạt, loãng, nhạt nhẽo; lạt; nhạt màu; hững hờ; ni-tơ"
+    },
+    {
+      "word": "当代",
+      "pinyin": "dāng dài",
+      "meaning": "đương đại, thời nay"
+    },
+    {
+      "word": "挡",
+      "pinyin": "dǎng",
+      "meaning": "chặn, cản, che chắn; số/cấp độ (xe)"
+    },
+    {
+      "word": "岛",
+      "pinyin": "dǎo",
+      "meaning": "hòn đảo; lượng từ: cái, hòn, ngọn [zuò]"
+    },
+    {
+      "word": "倒霉",
+      "pinyin": "dǎo méi",
+      "meaning": "xui xẻo, gặp vận đen"
+    },
+    {
+      "word": "导演",
+      "pinyin": "dǎo yǎn",
+      "meaning": "đạo diễn; đạo diễn phim..."
+    },
+    {
+      "word": "导致",
+      "pinyin": "dǎo zhì",
+      "meaning": "dẫn đến, gây ra (kết quả xấu)"
+    },
+    {
+      "word": "倒",
+      "pinyin": "dào",
+      "meaning": "đảo ngược, lộn ngược, đổ, trút ra; ngược lại, thực ra thì"
+    },
+    {
+      "word": "到达",
+      "pinyin": "dào dá",
+      "meaning": "đến nơi, đi đến"
+    },
+    {
+      "word": "道德",
+      "pinyin": "dào dé",
+      "meaning": "đạo đức, phẩm hạnh; lượng từ: loại [zhǒng]"
+    },
+    {
+      "word": "道理",
+      "pinyin": "dào li",
+      "meaning": "lẽ phải, lý lẽ, đạo lý, nguyên lý; lượng từ: cái [gè]"
+    },
+    {
+      "word": "登机牌",
+      "pinyin": "dēng jī pái",
+      "meaning": "thẻ lên máy bay (boarding pass)"
+    },
+    {
+      "word": "登记",
+      "pinyin": "dēng jì",
+      "meaning": "đăng ký (tên, thông tin)"
+    },
+    {
+      "word": "等待",
+      "pinyin": "děng dài",
+      "meaning": "chờ đợi, ngóng chờ"
+    },
+    {
+      "word": "等候",
+      "pinyin": "děng hòu",
+      "meaning": "chờ đợi, ngóng đợi"
+    },
+    {
+      "word": "等于",
+      "pinyin": "děng yú",
+      "meaning": "bằng với, tương đương với"
+    },
+    {
+      "word": "滴",
+      "pinyin": "dī",
+      "meaning": "giọt (nước...); nhỏ giọt"
+    },
+    {
+      "word": "的确",
+      "pinyin": "dí què",
+      "meaning": "thực sự, quả thực, đích thực"
+    },
+    {
+      "word": "敌人",
+      "pinyin": "dí rén",
+      "meaning": "kẻ thù, quân địch; lượng từ: kẻ [gè]"
+    },
+    {
+      "word": "递",
+      "pinyin": "dì",
+      "meaning": "đưa, chuyền tay; dần dần, tăng/giảm lũy tiến"
+    },
+    {
+      "word": "地道",
+      "pinyin": "dì dao",
+      "meaning": "chính cống, chính gốc, chuẩn vị; thành thạo; hầm ngầm"
+    },
+    {
+      "word": "地理",
+      "pinyin": "dì lǐ",
+      "meaning": "địa lý"
+    },
+    {
+      "word": "地区",
+      "pinyin": "dì qū",
+      "meaning": "khu vực, vùng, địa phương; lượng từ: cái [gè]"
+    },
+    {
+      "word": "地毯",
+      "pinyin": "dì tǎn",
+      "meaning": "tấm thảm trải sàn"
+    },
+    {
+      "word": "地位",
+      "pinyin": "dì wèi",
+      "meaning": "địa vị, vị trí; lượng từ: cái [gè]"
+    },
+    {
+      "word": "地震",
+      "pinyin": "dì zhèn",
+      "meaning": " động đất"
+    },
+    {
+      "word": "点头",
+      "pinyin": "diǎn tóu",
+      "meaning": "gật đầu"
+    },
+    {
+      "word": "点心",
+      "pinyin": "diǎn xin",
+      "meaning": "điểm tâm, đồ ăn nhẹ, bánh ngọt, dimsum"
+    },
+    {
+      "word": "电池",
+      "pinyin": "diàn chí",
+      "meaning": "pin; lượng từ: cục, viên [zǔ]"
+    },
+    {
+      "word": "电台",
+      "pinyin": "diàn tái",
+      "meaning": " đài phát thanh, đài truyền hình; lượng từ: nhà, cái [jiā]"
+    },
+    {
+      "word": "钓",
+      "pinyin": "diào",
+      "meaning": "câu cá"
+    },
+    {
+      "word": "丁",
+      "pinyin": "dīng",
+      "meaning": "thứ tư trong thiên can; chữ D hoặc số IV; thái hạt lựu"
+    },
+    {
+      "word": "顶",
+      "pinyin": "dǐng",
+      "meaning": "đỉnh, chóp, mái; vác lên đầu; chống lại; tối đa; thay thế; lượng từ: cái (mũ, nón)"
+    },
+    {
+      "word": "冻",
+      "pinyin": "dòng",
+      "meaning": "đóng băng, đông lại; rét cóng; thạch (món ăn)"
+    },
+    {
+      "word": "洞",
+      "pinyin": "dòng",
+      "meaning": "hang động, lỗ hổng; số 0 (trong đọc số); lượng từ: cái [gè]"
+    },
+    {
+      "word": "动画片",
+      "pinyin": "dòng huà piàn",
+      "meaning": "phim hoạt hình"
+    },
+    {
+      "word": "逗",
+      "pinyin": "dòu",
+      "meaning": "nán lại, dừng lại; trêu chọc, đùa vui"
+    },
+    {
+      "word": "豆腐",
+      "pinyin": "dòu fu",
+      "meaning": "đậu hũ, tàu hũ"
+    },
+    {
+      "word": "独立",
+      "pinyin": "dú lì",
+      "meaning": "độc lập; tự lập, đứng độc lập"
+    },
+    {
+      "word": "独特",
+      "pinyin": "dú tè",
+      "meaning": "độc đáo, riêng biệt, có đặc điểm riêng"
+    },
+    {
+      "word": "度过",
+      "pinyin": "dù guò",
+      "meaning": "trải qua, sống qua, vượt qua (thời gian)"
+    },
+    {
+      "word": "短信",
+      "pinyin": "duǎn xìn",
+      "meaning": "tin nhắn điện thoại, SMS"
+    },
+    {
+      "word": "堆",
+      "pinyin": "duī",
+      "meaning": "chất đống, vun đống; đống, khối, lượng lớn"
+    },
+    {
+      "word": "对比",
+      "pinyin": "duì bǐ",
+      "meaning": "đối lập, so sánh, đối chiếu; tỷ lệ; lượng từ: cái [gè]"
+    },
+    {
+      "word": "对待",
+      "pinyin": "duì dài",
+      "meaning": "đối đãi, đối xử; cách đối xử"
+    },
+    {
+      "word": "对方",
+      "pinyin": "duì fāng",
+      "meaning": "đối phương, bên kia, người đối diện"
+    },
+    {
+      "word": "对手",
+      "pinyin": "duì shǒu",
+      "meaning": "đối thủ, địch thủ, đối tượng tương xứng"
+    },
+    {
+      "word": "对象",
+      "pinyin": "duì xiàng",
+      "meaning": "đối tượng, mục tiêu; người yêu, bạn trai/bạn gái; lượng từ: cái [gè]"
+    },
+    {
+      "word": "对于",
+      "pinyin": "duì yú",
+      "meaning": "đối với, về phần, về mặt"
+    },
+    {
+      "word": "吨",
+      "pinyin": "dūn",
+      "meaning": "tấn (đơn vị khối lượng)"
+    },
+    {
+      "word": "蹲",
+      "pinyin": "dūn",
+      "meaning": "ngồi xổm, khom lưng"
+    },
+    {
+      "word": "多亏",
+      "pinyin": "duō kuī",
+      "meaning": "nhờ có, may mà, ơn nhờ"
+    },
+    {
+      "word": "多余",
+      "pinyin": "duō yú",
+      "meaning": "thừa thãi, dư thừa, không cần thiết"
+    },
+    {
+      "word": "躲藏",
+      "pinyin": "duǒ cáng",
+      "meaning": "trốn tránh, ẩn nấp, ẩn trốn"
+    },
+    {
+      "word": "恶劣",
+      "pinyin": "è liè",
+      "meaning": "tồi tệ, xấu xa, ác liệt, khắc nghiệt"
+    },
+    {
+      "word": "发表",
+      "pinyin": "fā biǎo",
+      "meaning": "phát biểu, công bố, xuất bản (bài viết...)"
+    },
+    {
+      "word": "发愁",
+      "pinyin": "fā chóu",
+      "meaning": "lo lắng, sầu muộn, buồn rầu"
+    },
+    {
+      "word": "发达",
+      "pinyin": "fā dá",
+      "meaning": "phát triển, phồn thịnh, tiên tiến (quốc gia...)"
+    },
+    {
+      "word": "发抖",
+      "pinyin": "fā dǒu",
+      "meaning": "run rẩy, cập khiên"
+    },
+    {
+      "word": "发挥",
+      "pinyin": "fā huī",
+      "meaning": "phát huy, phát triển, phát biểu đầy đủ"
+    },
+    {
+      "word": "发明",
+      "pinyin": "fā míng",
+      "meaning": " phát minh; sáng chế; lượng từ: cái [gè]"
+    },
+    {
+      "word": "发票",
+      "pinyin": "fā piào",
+      "meaning": "hóa đơn đỏ, biên lai mua hàng"
+    },
+    {
+      "word": "发言",
+      "pinyin": "fā yán",
+      "meaning": "phát biểu, phát ngôn; bài phát biểu; lượng từ: cái [gè]"
+    },
+    {
+      "word": "罚款",
+      "pinyin": "fá kuǎn",
+      "meaning": "phạt tiền; tiền phạt"
+    },
+    {
+      "word": "法院",
+      "pinyin": "fǎ yuàn",
+      "meaning": "tòa án"
+    },
+    {
+      "word": "翻",
+      "pinyin": "fān",
+      "meaning": "lật, giở, lật úp; lục lọi; dịch thuật; nhân lên (gấp đôi); trèo qua"
+    },
+    {
+      "word": "繁荣",
+      "pinyin": "fán róng",
+      "meaning": "phồn vinh, thịnh vượng, phát đạt"
+    },
+    {
+      "word": "凡是",
+      "pinyin": "fán shì",
+      "meaning": "hễ là, tất cả, bất cứ"
+    },
+    {
+      "word": "反而",
+      "pinyin": "fǎn ér",
+      "meaning": "trái lại, ngược lại, thế mà"
+    },
+    {
+      "word": "反复",
+      "pinyin": "fǎn fù",
+      "meaning": "lặp đi lặp lại, nhiều lần,反复"
+    },
+    {
+      "word": "反应",
+      "pinyin": "fǎn yìng",
+      "meaning": "phản ứng, đáp ứng; sự phản hồi; phản ứng hóa học; lượng từ: cái [gè]"
+    },
+    {
+      "word": "反正",
+      "pinyin": "fǎn zhèng",
+      "meaning": "dù sao đi nữa, dù thế nào thì cũng; trở về hàng ngũ địch"
+    },
+    {
+      "word": "方",
+      "pinyin": "fāng",
+      "meaning": "hình vuông; lũy thừa; ngay thẳng; phương hướng, phía; bên; phương pháp, thuốc thang; vừa mới"
+    },
+    {
+      "word": "方案",
+      "pinyin": "fāng àn",
+      "meaning": "phương án, kế hoạch, đề án; lượng từ: bộ, cái [tào]"
+    },
+    {
+      "word": "方式",
+      "pinyin": "fāng shì",
+      "meaning": "phương thức, cách thức, lề lối; lượng từ: cái [gè]"
+    },
+    {
+      "word": "妨碍",
+      "pinyin": "fáng ài",
+      "meaning": "cản trở, gây trở ngại, làm hại"
+    },
+    {
+      "word": "房东",
+      "pinyin": "fáng dōng",
+      "meaning": "chủ nhà (cho thuê nhà)"
+    },
+    {
+      "word": "仿佛",
+      "pinyin": "fǎng fú",
+      "meaning": "dường như, giống như, tựa hồ"
+    },
+    {
+      "word": "放松",
+      "pinyin": "fàng sōng",
+      "meaning": "thư giãn, lỏng lẻo, thả lỏng"
+    },
+    {
+      "word": "非",
+      "pinyin": "fēi",
+      "meaning": "không phải, trái; sai trái, lỗi; tiền tố phi-, bất-; nhất định phải"
+    },
+    {
+      "word": "肥皂",
+      "pinyin": "féi zào",
+      "meaning": "xà phòng, xà bông; lượng từ: bánh, thanh [tiáo]"
+    },
+    {
+      "word": "肺",
+      "pinyin": "fèi",
+      "meaning": "phổi; lượng từ: cái [gè]"
+    },
+    {
+      "word": "废话",
+      "pinyin": "fèi huà",
+      "meaning": "lời nói nhảm, lời thừa thãi; \"Biết rồi khổ lắm nói mãi!\""
+    },
+    {
+      "word": "费用",
+      "pinyin": "fèi yòng",
+      "meaning": "chi phí, phí tổn, khoản tiền; lượng từ: khoản [bǐ]"
+    },
+    {
+      "word": "分别",
+      "pinyin": "fēn bié",
+      "meaning": "chia tay, từ biệt; phân biệt; khác nhau; theo các ngả riêng"
+    },
+    {
+      "word": "分布",
+      "pinyin": "fēn bù",
+      "meaning": "phân bố, rải rác phân bổ"
+    },
+    {
+      "word": "分配",
+      "pinyin": "fēn pèi",
+      "meaning": "phân phối, phân chia, bố trí, phân vùng (ổ đĩa)"
+    },
+    {
+      "word": "分析",
+      "pinyin": "fēn xī",
+      "meaning": "phân tích; sự phân tích; lượng từ: cái [gè]"
+    },
+    {
+      "word": "纷纷",
+      "pinyin": "fēn fēn",
+      "meaning": "lần lượt, ào ạt, tấp nập, bay lả tả"
+    },
+    {
+      "word": "奋斗",
+      "pinyin": "fèn dòu",
+      "meaning": "phấn đấu, chiến đấu, nỗ lực"
+    },
+    {
+      "word": "愤怒",
+      "pinyin": "fèn nù",
+      "meaning": "giận dữ, phẫn nộ, căm phẫn"
+    },
+    {
+      "word": "风格",
+      "pinyin": "fēng gé",
+      "meaning": " phong cách, lối"
+    },
+    {
+      "word": "风俗",
+      "pinyin": "fēng sú",
+      "meaning": " phong tục, tập quán; lượng từ: cái [gè]"
+    },
+    {
+      "word": "风险",
+      "pinyin": "fēng xiǎn",
+      "meaning": "rủi ro, mạo hiểm, nguy cơ"
+    },
+    {
+      "word": "疯狂",
+      "pinyin": "fēng kuáng",
+      "meaning": "điên cuồng, cuồng nhiệt, cực kỳ phổ biến"
+    },
+    {
+      "word": "讽刺",
+      "pinyin": "fěng cì",
+      "meaning": "châm biếm, mỉa mai, chọc tức; sự mỉa mai"
+    },
+    {
+      "word": "否定",
+      "pinyin": "fǒu dìng",
+      "meaning": "phủ định, phủ nhận, từ chối; câu trả lời phủ định"
+    },
+    {
+      "word": "否认",
+      "pinyin": "fǒu rèn",
+      "meaning": "phủ nhận, chối cãi"
+    },
+    {
+      "word": "扶",
+      "pinyin": "fú",
+      "meaning": "đỡ, dìu (bằng tay); tì, vịn; giúp đỡ"
+    },
+    {
+      "word": "幅",
+      "pinyin": "fú",
+      "meaning": "bề rộng vải; lượng từ chỉ tranh ảnh, bức, tấm"
+    },
+    {
+      "word": "服从",
+      "pinyin": "fú cóng",
+      "meaning": "phục tùng, tuân theo, nghe theo"
+    },
+    {
+      "word": "服装",
+      "pinyin": "fú zhuāng",
+      "meaning": "trang phục, quần áo; lượng từ: bộ [shēn]"
+    },
+    {
+      "word": "辅导",
+      "pinyin": "fǔ dǎo",
+      "meaning": "hướng dẫn, kèm cặp, phụ đạo (học tập)"
+    },
+    {
+      "word": "复制",
+      "pinyin": "fù zhì",
+      "meaning": "sao chép, nhân bản, copy"
+    },
+    {
+      "word": "付款",
+      "pinyin": "fù kuǎn",
+      "meaning": "thanh toán, trả tiền"
+    },
+    {
+      "word": "妇女",
+      "pinyin": "fù nǚ",
+      "meaning": "phụ nữ, đàn bà"
+    },
+    {
+      "word": "改革",
+      "pinyin": "gǎi gé",
+      "meaning": "cải cách; sự đổi mới; lượng từ: lần, mục [xiàng]"
+    },
+    {
+      "word": "改进",
+      "pinyin": "gǎi jìn",
+      "meaning": "cải tiến, làm cho tốt hơn; lượng từ: cái [gè]"
+    }
+  ],
+  "hsk6Sample": [
+    {
+      "word": "暧昧",
+      "pinyin": "ài mèi",
+      "meaning": "mập mờ, không rõ ràng; quan hệ tình cảm mập mờ"
+    },
+    {
+      "word": "爱戴",
+      "pinyin": "ài dài",
+      "meaning": "yêu quý, kính yêu"
+    },
+    {
+      "word": "癌症",
+      "pinyin": "ái zhèng",
+      "meaning": "ung thư"
+    },
+    {
+      "word": "挨",
+      "pinyin": "āi/ái",
+      "meaning": "sát cạnh, lần lượt; chịu, bị"
+    },
+    {
+      "word": "爱不释手",
+      "pinyin": "ài bù shì shǒu",
+      "meaning": "thích mê, quyến luyến không rời tay"
+    },
+    {
+      "word": "安置",
+      "pinyin": "ān zhì",
+      "meaning": "sắp xếp, bố trí, thu xếp ổn thỏa"
+    },
+    {
+      "word": "案件",
+      "pinyin": "àn jiàn",
+      "meaning": "vụ án"
+    },
+    {
+      "word": "案例",
+      "pinyin": "àn lì",
+      "meaning": "án lệ, trường hợp điển hình"
+    },
+    {
+      "word": "按摩",
+      "pinyin": "àn mó",
+      "meaning": "xoa bóp, mát-xa"
+    },
+    {
+      "word": "暗示",
+      "pinyin": "àn shì",
+      "meaning": "ám chỉ, ra hiệu"
+    },
+    {
+      "word": "安宁",
+      "pinyin": "ān níng",
+      "meaning": "yên ổn, yên bình"
+    },
+    {
+      "word": "熬",
+      "pinyin": "áo",
+      "meaning": "nấu, hầm; chịu đựng; thức (đêm)"
+    },
+    {
+      "word": "奥秘",
+      "pinyin": "ào mì",
+      "meaning": "điều huyền bí, bí ẩn"
+    },
+    {
+      "word": "凹凸",
+      "pinyin": "āo tū",
+      "meaning": "lồi lõm, không bằng phẳng"
+    },
+    {
+      "word": "安详",
+      "pinyin": "ān xiáng",
+      "meaning": "ung dung, điềm tĩnh, thanh thản"
+    },
+    {
+      "word": "昂贵",
+      "pinyin": "áng guì",
+      "meaning": "đắt tiền, đắt đỏ"
+    },
+    {
+      "word": "颁布",
+      "pinyin": "bān bù",
+      "meaning": "ban hành, công bố"
+    },
+    {
+      "word": "霸道",
+      "pinyin": "bà dào",
+      "meaning": "bá đạo, ngang ngược, độc đoán"
+    },
+    {
+      "word": "败坏",
+      "pinyin": "bài huài",
+      "meaning": "làm hư hỏng, làm suy đồi"
+    },
+    {
+      "word": "罢工",
+      "pinyin": "bà gōng",
+      "meaning": "bãi công"
+    },
+    {
+      "word": "疤",
+      "pinyin": "bā",
+      "meaning": "vết sẹo"
+    },
+    {
+      "word": "摆脱",
+      "pinyin": "bǎi tuō",
+      "meaning": "thoát khỏi, gạt bỏ"
+    },
+    {
+      "word": "掰",
+      "pinyin": "bāi",
+      "meaning": "bẻ, tách bằng tay"
+    },
+    {
+      "word": "拜访",
+      "pinyin": "bài fǎng",
+      "meaning": "đến thăm, thăm viếng"
+    },
+    {
+      "word": "拜托",
+      "pinyin": "bài tuō",
+      "meaning": "nhờ vả, xin nhờ"
+    },
+    {
+      "word": "拜年",
+      "pinyin": "bài nián",
+      "meaning": "chúc Tết"
+    },
+    {
+      "word": "拔苗助长",
+      "pinyin": "bá miáo zhù zhǎng",
+      "meaning": "đốt cháy giai đoạn, dục tốc bất đạt"
+    },
+    {
+      "word": "把手",
+      "pinyin": "bǎ shǒu",
+      "meaning": "tay cầm, tay nắm"
+    },
+    {
+      "word": "把关",
+      "pinyin": "bǎ guān",
+      "meaning": "kiểm soát, kiểm định, giữ cửa ải"
+    },
+    {
+      "word": "扒",
+      "pinyin": "bā",
+      "meaning": "bám, vịn; cào, bới"
+    },
+    {
+      "word": "巴结",
+      "pinyin": "bā jie",
+      "meaning": "nịnh bợ, lấy lòng"
+    },
+    {
+      "word": "巴不得",
+      "pinyin": "bā bù dé",
+      "meaning": "chỉ mong, rất mong"
+    },
+    {
+      "word": "颁发",
+      "pinyin": "bān fā",
+      "meaning": "trao, cấp, ban phát (giải thưởng/chứng nhận)"
+    },
+    {
+      "word": "绑架",
+      "pinyin": "bǎng jià",
+      "meaning": "bắt cóc"
+    },
+    {
+      "word": "磅",
+      "pinyin": "bàng",
+      "meaning": "pao, pound (đơn vị khối lượng)"
+    },
+    {
+      "word": "版本",
+      "pinyin": "bǎn běn",
+      "meaning": "phiên bản"
+    },
+    {
+      "word": "榜样",
+      "pinyin": "bǎng yàng",
+      "meaning": "tấm gương, hình mẫu"
+    },
+    {
+      "word": "斑",
+      "pinyin": "bān",
+      "meaning": "đốm, vết, vằn"
+    },
+    {
+      "word": "扮演",
+      "pinyin": "bàn yǎn",
+      "meaning": "đóng vai, sắm vai"
+    },
+    {
+      "word": "半途而废",
+      "pinyin": "bàn tú ér fèi",
+      "meaning": "bỏ cuộc giữa chừng"
+    },
+    {
+      "word": "包装",
+      "pinyin": "bāo zhuāng",
+      "meaning": "đóng gói, bao bì; quảng bá hình ảnh"
+    },
+    {
+      "word": "包袱",
+      "pinyin": "bāo fu",
+      "meaning": "tay nải; gánh nặng"
+    },
+    {
+      "word": "包庇",
+      "pinyin": "bāo bì",
+      "meaning": "bao che, che giấu"
+    },
+    {
+      "word": "包围",
+      "pinyin": "bāo wéi",
+      "meaning": "bao quanh, bao vây"
+    },
+    {
+      "word": "伴随",
+      "pinyin": "bàn suí",
+      "meaning": "đi cùng, kèm theo"
+    },
+    {
+      "word": "伴侣",
+      "pinyin": "bàn lǚ",
+      "meaning": "bạn đời, bạn đồng hành"
+    },
+    {
+      "word": "饱和",
+      "pinyin": "bǎo hé",
+      "meaning": "bão hòa"
+    },
+    {
+      "word": "饱经沧桑",
+      "pinyin": "bǎo jīng cāng sāng",
+      "meaning": "trải qua nhiều thăng trầm, sóng gió"
+    },
+    {
+      "word": "保管",
+      "pinyin": "bǎo guǎn",
+      "meaning": "bảo quản, giữ gìn; người quản kho"
+    },
+    {
+      "word": "保密",
+      "pinyin": "bǎo mì",
+      "meaning": "giữ bí mật, bảo mật"
+    },
+    {
+      "word": "保姆",
+      "pinyin": "bǎo mǔ",
+      "meaning": "bảo mẫu, người giúp việc chăm trẻ"
+    },
+    {
+      "word": "保守",
+      "pinyin": "bǎo shǒu",
+      "meaning": "bảo thủ; giữ kín"
+    },
+    {
+      "word": "保卫",
+      "pinyin": "bǎo wèi",
+      "meaning": "bảo vệ, phòng vệ"
+    },
+    {
+      "word": "保养",
+      "pinyin": "bǎo yǎng",
+      "meaning": "bảo dưỡng; chăm sóc, giữ gìn"
+    },
+    {
+      "word": "保障",
+      "pinyin": "bǎo zhàng",
+      "meaning": "bảo đảm, bảo vệ; sự bảo đảm"
+    },
+    {
+      "word": "保重",
+      "pinyin": "bǎo zhòng",
+      "meaning": "bảo trọng, giữ gìn sức khỏe"
+    },
+    {
+      "word": "报仇",
+      "pinyin": "bào chóu",
+      "meaning": "báo thù"
+    },
+    {
+      "word": "报酬",
+      "pinyin": "bào chóu",
+      "meaning": "thù lao, tiền công"
+    },
+    {
+      "word": "报答",
+      "pinyin": "bào dá",
+      "meaning": "báo đáp, trả ơn"
+    },
+    {
+      "word": "报复",
+      "pinyin": "bào fù",
+      "meaning": "trả đũa, báo thù"
+    },
+    {
+      "word": "报警",
+      "pinyin": "bào jǐng",
+      "meaning": "báo cảnh sát, báo động"
+    },
+    {
+      "word": "报销",
+      "pinyin": "bào xiāo",
+      "meaning": "thanh toán/hoàn chi phí"
+    },
+    {
+      "word": "抱负",
+      "pinyin": "bào fù",
+      "meaning": "hoài bão, chí hướng"
+    },
+    {
+      "word": "暴力",
+      "pinyin": "bào lì",
+      "meaning": "bạo lực"
+    },
+    {
+      "word": "暴露",
+      "pinyin": "bào lù",
+      "meaning": "bộc lộ, phơi bày, để lộ"
+    },
+    {
+      "word": "曝光",
+      "pinyin": "bào guāng",
+      "meaning": "phơi bày, đưa ra ánh sáng; phơi sáng"
+    },
+    {
+      "word": "爆发",
+      "pinyin": "bào fā",
+      "meaning": "bùng nổ, bộc phát"
+    },
+    {
+      "word": "爆炸",
+      "pinyin": "bào zhà",
+      "meaning": "nổ, phát nổ"
+    },
+    {
+      "word": "贝壳",
+      "pinyin": "bèi ké",
+      "meaning": "vỏ sò, vỏ ốc"
+    },
+    {
+      "word": "被告",
+      "pinyin": "bèi gào",
+      "meaning": "bị cáo"
+    },
+    {
+      "word": "被动",
+      "pinyin": "bèi dòng",
+      "meaning": "bị động"
+    },
+    {
+      "word": "背诵",
+      "pinyin": "bèi sòng",
+      "meaning": "đọc thuộc, học thuộc lòng"
+    },
+    {
+      "word": "背叛",
+      "pinyin": "bèi pàn",
+      "meaning": "phản bội"
+    },
+    {
+      "word": "本钱",
+      "pinyin": "běn qián",
+      "meaning": "vốn, tiền vốn"
+    },
+    {
+      "word": "本能",
+      "pinyin": "běn néng",
+      "meaning": "bản năng"
+    },
+    {
+      "word": "悲惨",
+      "pinyin": "bēi cǎn",
+      "meaning": "bi thảm, thảm thương"
+    },
+    {
+      "word": "悲哀",
+      "pinyin": "bēi āi",
+      "meaning": "đau buồn, bi ai"
+    },
+    {
+      "word": "奔驰",
+      "pinyin": "bēn chí",
+      "meaning": "chạy nhanh, lao vun vút"
+    },
+    {
+      "word": "奔波",
+      "pinyin": "bēn bō",
+      "meaning": "bôn ba, chạy ngược xuôi"
+    },
+    {
+      "word": "备忘录",
+      "pinyin": "bèi wàng lù",
+      "meaning": "bản ghi nhớ"
+    },
+    {
+      "word": "备份",
+      "pinyin": "bèi fèn",
+      "meaning": "sao lưu, bản sao lưu"
+    },
+    {
+      "word": "卑鄙",
+      "pinyin": "bēi bǐ",
+      "meaning": "bỉ ổi, đê tiện"
+    },
+    {
+      "word": "北极",
+      "pinyin": "běi jí",
+      "meaning": "Bắc Cực"
+    },
+    {
+      "word": "鼻涕",
+      "pinyin": "bí tì",
+      "meaning": "nước mũi"
+    },
+    {
+      "word": "闭塞",
+      "pinyin": "bì sè",
+      "meaning": "bế tắc, tắc nghẽn; hẻo lánh"
+    },
+    {
+      "word": "鄙视",
+      "pinyin": "bǐ shì",
+      "meaning": "khinh thường, coi thường"
+    },
+    {
+      "word": "逼迫",
+      "pinyin": "bī pò",
+      "meaning": "ép buộc, cưỡng ép"
+    },
+    {
+      "word": "迸发",
+      "pinyin": "bèng fā",
+      "meaning": "bùng phát, bật ra"
+    },
+    {
+      "word": "蹦",
+      "pinyin": "bèng",
+      "meaning": "nhảy bật, bật lên"
+    },
+    {
+      "word": "笨拙",
+      "pinyin": "bèn zhuō",
+      "meaning": "vụng về"
+    },
+    {
+      "word": "甭",
+      "pinyin": "béng",
+      "meaning": "không cần"
+    },
+    {
+      "word": "比重",
+      "pinyin": "bǐ zhòng",
+      "meaning": "tỷ trọng"
+    },
+    {
+      "word": "比方",
+      "pinyin": "bǐ fāng",
+      "meaning": "ví dụ, ví như"
+    },
+    {
+      "word": "比喻",
+      "pinyin": "bǐ yù",
+      "meaning": "ví von, phép so sánh"
+    },
+    {
+      "word": "本身",
+      "pinyin": "běn shēn",
+      "meaning": "bản thân, tự nó"
+    },
+    {
+      "word": "本人",
+      "pinyin": "běn rén",
+      "meaning": "chính bản thân, đương sự"
+    },
+    {
+      "word": "本事",
+      "pinyin": "běn shi",
+      "meaning": "bản lĩnh, năng lực"
+    },
+    {
+      "word": "弊病",
+      "pinyin": "bì bìng",
+      "meaning": "tệ nạn, khuyết điểm, căn bệnh cố hữu"
+    },
+    {
+      "word": "崩溃",
+      "pinyin": "bēng kuì",
+      "meaning": "sụp đổ, tan vỡ"
+    },
+    {
+      "word": "鞭策",
+      "pinyin": "biān cè",
+      "meaning": "đôn đốc, thúc giục"
+    }
+  ]
+}

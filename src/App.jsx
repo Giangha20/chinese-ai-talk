@@ -1,0 +1,333 @@
+// CHINESE AI TALK – 智能中文口语
+// Main Application Entry & State Coordinator
+
+import React, { useState, useEffect } from "react";
+import { 
+  Home, Mic, Award, BookOpen, MessageSquare, 
+  Settings as SettingsIcon, Sun, Moon, Volume2, Sparkles, Layers
+} from "lucide-react";
+
+// Views & Components
+import DashboardView from "./components/dashboard/DashboardView.jsx";
+import VoiceChatRoom from "./components/chat/VoiceChatRoom.jsx";
+import PronunciationAssessmentView from "./components/assessment/PronunciationAssessmentView.jsx";
+import DedicatedPracticeView from "./components/practice/DedicatedPracticeView.jsx";
+import PersonasScenariosView from "./components/chat/PersonasScenariosView.jsx";
+import SmartDictionaryModal from "./components/dictionary/SmartDictionaryModal.jsx";
+import SettingsView from "./components/settings/SettingsView.jsx";
+
+// Data
+import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState("home"); // home | chat | assessment | practice | scenarios | dictionary | settings
+  const [currentPersona, setCurrentPersona] = useState(AI_PERSONAS[0]);
+  const [currentVoice, setCurrentVoice] = useState(AI_VOICE_PROFILES[0]);
+  const [assessmentTargetSentence, setAssessmentTargetSentence] = useState("你好，我想学习中文。");
+  const [lookupWord, setLookupWord] = useState(null);
+  const [isDictionaryModalOpen, setIsDictionaryModalOpen] = useState(false);
+
+  // Settings State with LocalStorage persistence
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem("chinese_ai_settings");
+      return saved ? JSON.parse(saved) : {
+        showPinyin: true,
+        showVietnamese: true,
+        fontSize: "medium",
+        speechRate: 1.0,
+        volume: 100,
+        hskLevel: "HSK 2",
+        apiKey: "",
+        apiProvider: "gemini",
+        errorCorrectionMode: "detailed",
+        theme: "dark"
+      };
+    } catch {
+      return {
+        showPinyin: true,
+        showVietnamese: true,
+        fontSize: "medium",
+        speechRate: 1.0,
+        volume: 100,
+        hskLevel: "HSK 2",
+        apiKey: "",
+        apiProvider: "gemini",
+        errorCorrectionMode: "detailed",
+        theme: "dark"
+      };
+    }
+  });
+
+  const [themeMode, setThemeMode] = useState(settings?.theme || "dark");
+
+  // Sync theme with body class
+  useEffect(() => {
+    if (themeMode === "light") {
+      document.documentElement.classList.add("light");
+      document.documentElement.classList.remove("dark");
+    } else {
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
+    }
+  }, [themeMode]);
+
+  // Save settings update
+  const handleUpdateSettings = (newSettings) => {
+    setSettings(newSettings);
+    localStorage.setItem("chinese_ai_settings", JSON.stringify(newSettings));
+  };
+
+  const handleToggleTheme = (mode) => {
+    setThemeMode(mode);
+    handleUpdateSettings({ ...settings, theme: mode });
+  };
+
+  // Quick word lookup from any text
+  const handleWordLookup = (token) => {
+    setLookupWord(token);
+    setIsDictionaryModalOpen(true);
+  };
+
+  // Launch assessment with sentence
+  const handleLaunchAssessment = (sentence) => {
+    setAssessmentTargetSentence(sentence);
+    setActiveTab("assessment");
+  };
+
+  // Start scenario from library
+  const handleStartScenario = (scenario) => {
+    if (scenario.personaId) {
+      const p = AI_PERSONAS.find(x => x.id === scenario.personaId);
+      if (p) setCurrentPersona(p);
+    }
+    setActiveTab("chat");
+  };
+
+  return (
+    <div className={`min-h-screen flex flex-col transition-colors duration-300 ${
+      themeMode === "light" ? "bg-slate-50 text-slate-900" : "bg-[#09090d] text-slate-100"
+    }`}>
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => setActiveTab("home")}
+            className="flex items-center gap-2.5 active:scale-95 transition-transform"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-purple-500/30 font-bold text-lg">
+              中
+            </div>
+            <div className="text-left">
+              <div className="font-extrabold text-sm md:text-base tracking-tight flex items-center gap-1.5">
+                <span className="bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
+                  CHINESE AI TALK
+                </span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 hidden sm:inline">
+                  智能中文口语
+                </span>
+              </div>
+              <div className="text-[10px] text-slate-400">
+                Giáo Viên Tiếng Trung Cá Nhân AI 24/7
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Desktop Navigation Links */}
+        <nav className="hidden lg:flex items-center gap-1.5 text-xs font-semibold">
+          {[
+            { id: "home", label: "Trang Chủ", icon: Home },
+            { id: "chat", label: "Hội Thoại AI", icon: Mic },
+            { id: "assessment", label: "Chấm Điểm Phát Âm", icon: Award },
+            { id: "practice", label: "Luyện Âm & Thanh Điệu", icon: Layers },
+            { id: "scenarios", label: "Chủ Đề & Nhân Vật", icon: MessageSquare },
+            { id: "dictionary", label: "Từ Điển", icon: BookOpen },
+            { id: "settings", label: "Cài Đặt", icon: SettingsIcon }
+          ].map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all ${
+                  isActive 
+                    ? "bg-purple-600 text-white shadow-md shadow-purple-600/30" 
+                    : "text-slate-300 hover:text-white hover:bg-white/5"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Header Right Controls */}
+        <div className="flex items-center gap-1 sm:gap-2">
+          {/* Quick Settings Button */}
+          <button
+            onClick={() => setActiveTab("settings")}
+            className={`p-2 rounded-xl glass-pill hover:bg-white/10 transition-colors ${
+              activeTab === "settings" ? "bg-purple-600 text-white" : "text-slate-300 hover:text-white"
+            }`}
+            title="Cài đặt hệ thống"
+          >
+            <SettingsIcon className="w-4 h-4" />
+          </button>
+
+          {/* Theme Quick Toggle */}
+          <button
+            onClick={() => handleToggleTheme(themeMode === "dark" ? "light" : "dark")}
+            className="p-2 rounded-xl glass-pill hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+            title={themeMode === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
+          >
+            {themeMode === "dark" ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-purple-400" />
+            )}
+          </button>
+
+          {/* Current Persona Badge (quick click opens chat) */}
+          <button
+            onClick={() => setActiveTab("chat")}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold"
+          >
+            <span className="text-base">{currentPersona.avatar}</span>
+            <span className="hidden sm:inline text-slate-200">{currentPersona.name.split(" ")[0]}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 overflow-x-hidden pb-24 lg:pb-8">
+        {activeTab === "home" && (
+          <DashboardView
+            userName="Học Viên"
+            hskLevel={settings?.hskLevel || "HSK 2"}
+            onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
+            onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
+
+        {activeTab === "chat" && (
+          <VoiceChatRoom
+            currentPersona={currentPersona}
+            allPersonas={AI_PERSONAS}
+            onSelectPersona={setCurrentPersona}
+            currentVoice={currentVoice}
+            allVoices={AI_VOICE_PROFILES}
+            onSelectVoice={setCurrentVoice}
+            hskLevel={settings?.hskLevel || "HSK 2"}
+            onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
+            settings={settings}
+            onOpenPronunciationDrill={handleLaunchAssessment}
+            onWordLookup={handleWordLookup}
+          />
+        )}
+
+        {activeTab === "assessment" && (
+          <PronunciationAssessmentView
+            initialSentence={assessmentTargetSentence}
+            onWordLookup={handleWordLookup}
+          />
+        )}
+
+        {activeTab === "practice" && (
+          <DedicatedPracticeView
+            onSelectForAssessment={handleLaunchAssessment}
+          />
+        )}
+
+        {activeTab === "scenarios" && (
+          <PersonasScenariosView
+            currentPersona={currentPersona}
+            onSelectPersona={(p) => {
+              setCurrentPersona(p);
+              setActiveTab("chat");
+            }}
+            onStartScenario={handleStartScenario}
+            currentHskLevel={settings?.hskLevel || "HSK 2"}
+            onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
+          />
+        )}
+
+        {activeTab === "dictionary" && (
+          <SmartDictionaryModal
+            isStandaloneView={true}
+            selectedWord={lookupWord}
+          />
+        )}
+
+        {activeTab === "settings" && (
+          <SettingsView
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            currentVoice={currentVoice}
+            allVoices={AI_VOICE_PROFILES}
+            onSelectVoice={setCurrentVoice}
+            themeMode={themeMode}
+            onToggleTheme={handleToggleTheme}
+          />
+        )}
+      </main>
+
+      {/* Mobile & Tablet Bottom Navigation Bar (Dock) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 glass-panel border-t border-white/10 px-2 py-2 flex items-center justify-around shadow-2xl">
+        {[
+          { id: "home", label: "Trang Chủ", icon: Home },
+          { id: "scenarios", label: "Chủ Đề", icon: MessageSquare },
+          { id: "chat", label: "Nói AI", icon: Mic, isCenter: true },
+          { id: "assessment", label: "Chấm Điểm", icon: Award },
+          { id: "practice", label: "Luyện Âm", icon: Layers }
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+
+          if (item.isCenter) {
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className="relative -top-4 flex flex-col items-center group active:scale-90 transition-transform"
+              >
+                <div className={`p-4 rounded-full shadow-2xl transition-all ${
+                  isActive
+                    ? "bg-gradient-to-tr from-purple-600 to-blue-500 text-white mic-active-ring scale-110"
+                    : "bg-purple-600 text-white shadow-purple-600/40"
+                }`}>
+                  <Icon className="w-6 h-6" />
+                </div>
+                <span className="text-[10px] font-bold mt-1 text-purple-300">
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
+
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center py-1 px-2.5 rounded-xl transition-all active:scale-95 ${
+                isActive ? "text-purple-400 font-bold" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Global Interactive Dictionary Modal on Word Click */}
+      <SmartDictionaryModal
+        isOpen={isDictionaryModalOpen}
+        selectedWord={lookupWord}
+        onClose={() => setIsDictionaryModalOpen(false)}
+      />
+    </div>
+  );
+}
