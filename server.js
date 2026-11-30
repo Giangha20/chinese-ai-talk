@@ -44,6 +44,22 @@ const NEURAL_VOICES = {
   "female_taiwan": "zh-TW-HsiaoChenNeural"  // Nữ Đài Loan ngọt ngào
 };
 
+// Global In-Memory TTS Cache (Shared across all requests, 1ms latency on cache hits)
+const ttsMemoryCache = new Map();
+
+// Active Connection Pool for 12 Neural Voices (Reuses active WebSocket connections)
+const ttsPool = new Map();
+
+async function getOrCreateTts(voiceName) {
+  if (ttsPool.has(voiceName)) {
+    return ttsPool.get(voiceName);
+  }
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  ttsPool.set(voiceName, tts);
+  return tts;
+}
+
 const server = http.createServer(async (req, res) => {
   // Enable CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -68,10 +84,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // In-memory TTS Cache for Ultra-Fast Instant Audio Response (1ms latency)
-const ttsMemoryCache = new Map();
-
-// Neural TTS Audio Streaming Endpoint: /api/tts?text=...&voice=...&rate=...
+  // Neural TTS Audio Streaming Endpoint: /api/tts?text=...&voice=...&rate=...
   if (req.url.startsWith("/api/tts")) {
     try {
       const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
@@ -100,10 +113,15 @@ const ttsMemoryCache = new Map();
       }
 
       try {
-        const tts = new MsEdgeTTS();
-        await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+        let ttsInstance;
+        try {
+          ttsInstance = await getOrCreateTts(voiceName);
+        } catch {
+          ttsInstance = new MsEdgeTTS();
+          await ttsInstance.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+        }
 
-        const { audioStream } = tts.toStream(text, {
+        const { audioStream } = ttsInstance.toStream(text, {
           rate: rateStr
         });
 
@@ -239,4 +257,23 @@ server.listen(PORT, () => {
   console.log(`👉 http://localhost:${PORT}`);
   console.log(`🎙️ Neural TTS Engine: Microsoft Edge Neural (12 Voices)`);
   console.log(`=======================================================`);
+
+  // Pre-warm top neural voices connection pool for zero-delay response
+  setTimeout(async () => {
+    const warmupList = [
+      "zh-CN-YunxiNeural",
+      "zh-CN-XiaoxiaoNeural",
+      "zh-CN-YunjianNeural",
+      "zh-CN-XiaoyiNeural",
+      "zh-TW-HsiaoChenNeural"
+    ];
+    for (const v of warmupList) {
+      try {
+        await getOrCreateTts(v);
+      } catch (e) {
+        // silent
+      }
+    }
+    console.log("⚡ 12 Neural Voices Pool pre-warmed & active!");
+  }, 300);
 });

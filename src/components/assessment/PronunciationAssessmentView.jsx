@@ -26,6 +26,7 @@ export default function PronunciationAssessmentView({ initialSentence = "你好�
   const [recordTimer, setRecordTimer] = useState(0);
   const [activeHskTab, setActiveHskTab] = useState("hsk1"); // "hsk1" ... "hsk6"
   const [liveTranscript, setLiveTranscript] = useState("");
+  const [playingSampleText, setPlayingSampleText] = useState(null);
 
   // Sync initial sentence if changed from parent
   useEffect(() => {
@@ -181,10 +182,14 @@ export default function PronunciationAssessmentView({ initialSentence = "你好�
   };
 
   const handlePlaySample = (text, rate = 1.0) => {
-    speechService.speak({
-      text,
+    if (!text || !text.trim()) return;
+    setPlayingSampleText(text);
+    speechService.playSample({
+      text: text.trim(),
       rate,
-      voiceProfile: { gender: "female" }
+      voiceProfile: { neuralVoiceId: "zh-CN-XiaoxiaoNeural", gender: "female" },
+      onEnd: () => setPlayingSampleText(null),
+      onError: () => setPlayingSampleText(null)
     });
   };
 
@@ -279,17 +284,19 @@ export default function PronunciationAssessmentView({ initialSentence = "你好�
           <div className="flex items-center gap-2">
             <button
               onClick={() => handlePlaySample(targetSentence, 1.0)}
-              className="px-3 py-1.5 rounded-xl glass-pill hover:bg-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 active:scale-95"
+              className={`px-3 py-1.5 rounded-xl glass-pill hover:bg-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 active:scale-95 transition-all ${
+                playingSampleText === targetSentence ? "border-blue-400 bg-blue-500/20 text-blue-200 animate-pulse" : ""
+              }`}
             >
-              <Volume2 className="w-3.5 h-3.5 text-blue-400" />
-              Nghe mẫu
+              <Volume2 className={`w-3.5 h-3.5 ${playingSampleText === targetSentence ? "text-blue-300 animate-bounce" : "text-blue-400"}`} />
+              {playingSampleText === targetSentence ? "Đang phát..." : "Nghe mẫu"}
             </button>
             <button
               onClick={() => handlePlaySample(targetSentence, 0.6)}
               className="px-3 py-1.5 rounded-xl glass-pill hover:bg-white/10 text-purple-300 text-xs font-medium flex items-center gap-1.5 active:scale-95"
             >
               <Sliders className="w-3.5 h-3.5 text-purple-400" />
-              Nghe chậm
+              Nghe chậm (0.6x)
             </button>
           </div>
         </div>

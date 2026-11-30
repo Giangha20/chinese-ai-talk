@@ -46,17 +46,24 @@ export default function DashboardView({
         <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-purple-500/20 via-blue-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-purple-400 uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4" />
-              Giáo Viên Tiếng Trung Cá Nhân AI 24/7
+          <div className="flex items-start sm:items-center gap-3.5">
+            <img 
+              src="/app-icon.webp" 
+              alt="AI Robot Tutor" 
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl shadow-xl shadow-purple-500/20 border-2 border-purple-500/30 object-cover shrink-0 hover:scale-105 transition-transform"
+            />
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold text-purple-400 uppercase tracking-wider mb-1">
+                <Sparkles className="w-4 h-4" />
+                Giáo Viên Tiếng Trung Cá Nhân AI 24/7
+              </div>
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-100">
+                Chào bạn, <span className="bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">{userName}</span>! 👋
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-lg">
+                Hôm nay bạn đang học cấp độ <span className="font-bold text-blue-300">{hskLevel}</span>. Hãy mở micro trò chuyện để duy trì chuỗi học tập nhé!
+              </p>
             </div>
-            <h1 className="text-xl sm:text-3xl font-extrabold text-slate-100">
-              Chào bạn, <span className="bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">{userName}</span>! 👋
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-lg">
-              Hôm nay bạn đang học cấp độ <span className="font-bold text-blue-300">{hskLevel}</span>. Hãy mở micro trò chuyện để duy trì chuỗi học tập nhé!
-            </p>
           </div>
 
           {/* Quick Streak Badge with Real Consecutive Days */}

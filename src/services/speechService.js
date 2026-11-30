@@ -37,7 +37,7 @@ class SpeechService {
   }
 
   /**
-   * Speak Chinese text with distinct AI Voice (Instant 0ms latency by default, no delay)
+   * Speak Chinese text with distinct 12 Neural AI Voices (Fast streaming, low latency, no delay)
    */
   speak({
     text,
@@ -47,7 +47,7 @@ class SpeechService {
     onBoundary = null,
     onEnd = null,
     onError = null,
-    preferInstant = true
+    preferInstant = false
   }) {
     if (!text || !text.trim()) {
       if (onEnd) onEnd();
@@ -58,37 +58,41 @@ class SpeechService {
     this.stopSpeaking();
     this.isSpeaking = true;
 
-    // Check user preference (Default: Instant 0ms delay engine)
+    // Check user preference
     const ttsMode = typeof window !== "undefined" 
-      ? localStorage.getItem("chinese_ai_tts_mode") || "instant"
-      : "instant";
+      ? localStorage.getItem("chinese_ai_tts_mode") || "neural"
+      : "neural";
 
-    if (preferInstant && ttsMode !== "cloud_only") {
-      // Instant 0ms speech using device/browser neural synthesizers
+    // Only force device speech if user specifically set "device_speech"
+    if (ttsMode === "device_speech") {
       this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
       return;
     }
 
-    // Otherwise Cloud Neural TTS via /api/tts with low-latency 500ms safety guard
+    // 12 Distinct Neural AI Voices via /api/tts (Pre-warmed connection pool in server.js)
     const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
     const ttsUrl = `/api/tts?text=${encodeURIComponent(text.trim())}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
 
-    const audio = new Audio(ttsUrl);
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.src = ttsUrl;
     audio.volume = Math.max(0, Math.min(1.0, volume));
     this.currentAudio = audio;
 
     let hasStartedPlaying = false;
 
-    // Safety guard: If cloud TTS takes > 550ms to buffer/stream, switch immediately to Instant 0ms engine!
+    // Safety guard: If cloud TTS takes > 750ms, switch seamlessly to Instant Engine
     const delayGuardTimer = setTimeout(() => {
       if (!hasStartedPlaying && this.isSpeaking) {
-        console.log("Cloud TTS network delay detected (>550ms), switching to Instant 0ms Engine");
-        audio.pause();
-        audio.src = "";
+        console.log("Neural TTS delay guard (>750ms), seamlessly falling back to Device Voice");
+        try {
+          audio.pause();
+          audio.src = "";
+        } catch (e) {}
         this.currentAudio = null;
         this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
       }
-    }, 550);
+    }, 750);
 
     // Estimate character boundary highlight during streaming
     const totalChars = Array.from(text.trim()).length;
@@ -103,7 +107,7 @@ class SpeechService {
         let charIndex = 0;
         const estimatedCharDuration = (audio.duration && audio.duration > 0) 
           ? (audio.duration * 1000) / totalChars 
-          : (240 / rate);
+          : (220 / rate);
 
         this.highlightInterval = setInterval(() => {
           if (!this.isSpeaking) {
@@ -129,17 +133,116 @@ class SpeechService {
 
     audio.onerror = (err) => {
       clearTimeout(delayGuardTimer);
-      console.warn("Neural TTS streaming network error, falling back to Web Speech API:", err);
+      console.warn("Neural TTS error, falling back to Web Speech API:", err);
       if (this.highlightInterval) clearInterval(this.highlightInterval);
       this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
     };
 
-    audio.play().catch(playErr => {
-      clearTimeout(delayGuardTimer);
-      console.warn("Audio autoplay blocked or error, falling back to Web Speech API:", playErr);
-      if (this.highlightInterval) clearInterval(this.highlightInterval);
-      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
-    });
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(playErr => {
+        clearTimeout(delayGuardTimer);
+        console.warn("Audio autoplay blocked, falling back to Web Speech API:", playErr);
+        if (this.highlightInterval) clearInterval(this.highlightInterval);
+        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onBoundary, onEnd, onError });
+      });
+    }
+  }
+
+  /**
+   * Mobile-optimized sample audio playback for Pronunciation Assessment
+   * Solves the issue where some phones could play and some couldn't!
+   */
+  playSample({ text, rate = 1.0, voiceProfile = null, onStart = null, onEnd = null, onError = null }) {
+    if (!text || !text.trim()) {
+      if (onEnd) onEnd();
+      return;
+    }
+
+    this.stopSpeaking();
+    this.isSpeaking = true;
+
+    // 1. Unlock Web Speech synth for iOS Safari / Android
+    if (this.synth) {
+      try {
+        if (this.synth.paused) this.synth.resume();
+      } catch (e) {}
+    }
+
+    // 2. Prepare or reuse mobile-compliant audio element
+    let audio = document.getElementById("chinese_ai_mobile_audio");
+    if (!audio) {
+      audio = document.createElement("audio");
+      audio.id = "chinese_ai_mobile_audio";
+      audio.setAttribute("playsinline", "true");
+      audio.setAttribute("webkit-playsinline", "true");
+      audio.style.display = "none";
+      document.body.appendChild(audio);
+    }
+
+    const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
+    const primaryUrl = `/api/tts?text=${encodeURIComponent(text.trim())}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text.trim())}`;
+
+    let started = false;
+    let fallbackTried = false;
+
+    const cleanup = () => {
+      this.isSpeaking = false;
+      this.currentAudio = null;
+      if (onEnd) onEnd();
+    };
+
+    audio.onplay = () => {
+      started = true;
+      this.isSpeaking = true;
+      if (onStart) onStart();
+    };
+
+    audio.onended = () => {
+      cleanup();
+    };
+
+    const triggerWebSpeechFallback = () => {
+      if (!this.isSpeaking) return;
+      this.speakFallbackWebSpeech({
+        text,
+        voiceProfile: voiceProfile || { gender: "female" },
+        rate,
+        onEnd: cleanup,
+        onError: cleanup
+      });
+    };
+
+    audio.onerror = () => {
+      if (!fallbackTried) {
+        fallbackTried = true;
+        audio.src = fallbackGoogleUrl;
+        audio.play().catch(triggerWebSpeechFallback);
+      } else {
+        triggerWebSpeechFallback();
+      }
+    };
+
+    // 800ms safety guard
+    const guardTimer = setTimeout(() => {
+      if (!started && this.isSpeaking) {
+        triggerWebSpeechFallback();
+      }
+    }, 800);
+
+    audio.src = primaryUrl;
+    audio.playbackRate = Math.max(0.5, Math.min(2.0, rate));
+    this.currentAudio = audio;
+
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(err => {
+        clearTimeout(guardTimer);
+        console.warn("Mobile HTML5 Audio blocked, switching to Web Speech API:", err);
+        triggerWebSpeechFallback();
+      });
+    }
   }
 
   /**
