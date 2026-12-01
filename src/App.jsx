@@ -281,7 +281,7 @@ export default function App() {
         {[
           { id: "home", label: "Trang Chủ", icon: Home },
           { id: "scenarios", label: "Chủ Đề", icon: MessageSquare },
-          { id: "chat", label: "Nói AI", icon: Mic, isCenter: true },
+          { id: "chat", label: "AI", icon: Mic, isCenter: true },
           { id: "assessment", label: "Chấm Điểm", icon: Award },
           { id: "practice", label: "Luyện Âm", icon: Layers }
         ].map((item) => {
