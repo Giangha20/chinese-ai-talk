@@ -2,13 +2,18 @@
 // Fetches concise Simplified Chinese + Vietnamese facts from Wikipedia and Google Translate
 // with aggressive timeouts and in-memory LRU caching for snappy voice replies.
 
-const REQUEST_TIMEOUT_MS = 2300;
+const REQUEST_TIMEOUT_MS = 2800;
 const KNOWLEDGE_CACHE_MAX = 300;
 const knowledgeCache = new Map();
 
 const WIKI_HEADERS = {
   "User-Agent": "ChineseAITalk/2.0 (Educational Voice Tutor)",
   "Accept-Language": "zh-cn,zh;q=0.9,vi;q=0.8"
+};
+
+const TRANSLATE_HEADERS = {
+  "User-Agent": "Mozilla/5.0",
+  "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8"
 };
 
 function getCached(key) {
@@ -33,6 +38,11 @@ function hasHanzi(text) {
   return /[\u4e00-\u9fff]/.test(text || "");
 }
 
+function isCleanVietnamese(text) {
+  const s = String(text || "").trim();
+  return s.length >= 2 && !hasHanzi(s);
+}
+
 function cleanSpokenExtract(text, isZh) {
   if (!text) return "";
   let cleaned = String(text)
@@ -47,7 +57,7 @@ function cleanSpokenExtract(text, isZh) {
     const parts = cleaned.split(/(?<=[。！？])/).filter((s) => s.trim().length > 2);
     let out = "";
     for (const part of parts) {
-      if ((out + part).length <= 82) {
+      if ((out + part).length <= 62) {
         out += part;
       } else {
         break;
@@ -55,21 +65,21 @@ function cleanSpokenExtract(text, isZh) {
       if (parts.indexOf(part) >= 1) break;
     }
     if (!out && parts[0]) {
-      out = parts[0].slice(0, 78).replace(/[，、；：][^，、；：]*$/, "") + "。";
+      out = parts[0].slice(0, 58).replace(/[，、；：][^，、；：]*$/, "") + "。";
     }
-    return out || cleaned.slice(0, 78) + (cleaned.length > 78 ? "。" : "");
+    return out || cleaned.slice(0, 58) + (cleaned.length > 58 ? "。" : "");
   }
 
   const sentences = cleaned.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 4);
   let viOut = "";
   for (const s of sentences.slice(0, 2)) {
-    if ((viOut + " " + s).trim().length <= 220) {
+    if ((viOut + " " + s).trim().length <= 175) {
       viOut = (viOut + " " + s).trim();
     } else {
       break;
     }
   }
-  return viOut || cleaned.slice(0, 210);
+  return viOut || cleaned.slice(0, 170);
 }
 
 function stripQuestionWrappers(raw) {
@@ -88,10 +98,9 @@ function stripQuestionWrappers(raw) {
   return q.replace(/[?!？！。.]+$/g, "").replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
 }
 
-async function fetchJson(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+async function fetchJson(url, customHeaders = WIKI_HEADERS, timeoutMs = REQUEST_TIMEOUT_MS) {
   const res = await fetch(url, {
-    ...options,
-    headers: { ...WIKI_HEADERS, ...(options.headers || {}) },
+    headers: customHeaders,
     signal: AbortSignal.timeout(timeoutMs)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -101,10 +110,11 @@ async function fetchJson(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
 async function translateText(text, targetLang = "zh-CN") {
   const clean = String(text || "").trim();
   if (!clean) return "";
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+  const sourceLang = hasHanzi(clean) && targetLang === "vi" ? "zh-CN" : "auto";
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLang}&tl=${encodeURIComponent(
     targetLang
   )}&dt=t&q=${encodeURIComponent(clean)}`;
-  const data = await fetchJson(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+  const data = await fetchJson(url, TRANSLATE_HEADERS, 3200);
   if (!Array.isArray(data?.[0])) return "";
   return data[0].map((seg) => seg?.[0] || "").join("").trim();
 }
@@ -136,13 +146,18 @@ async function fetchWikiTopic(rawQuery) {
     }
     if (!summary) return null;
 
-    const viTranslated = await translateText(summary.zh, "vi").catch(() => "");
+    const viBundle = await translateText(`${summary.title}\n${summary.zh}`, "vi").catch(() => "");
+    const [rawViTitle = "", ...restLines] = viBundle.split(/\r?\n/);
+    const viBody = cleanSpokenExtract(restLines.join(" ").trim() || viBundle, false);
+    if (!isCleanVietnamese(viBody)) return null;
+
+    const cleanViTitle = isCleanVietnamese(rawViTitle) ? rawViTitle.trim() : "";
     return {
       status: "ok",
       source: "wiki",
-      title: summary.title,
+      title: cleanViTitle || viBody.split(/[,.]/)[0].trim(),
       zh: summary.zh,
-      vi: cleanSpokenExtract(viTranslated, false) || summary.zh
+      vi: viBody
     };
   }
 
@@ -167,29 +182,33 @@ async function fetchWikiTopic(rawQuery) {
 
   const viExtract = cleanSpokenExtract(page.extract || "", false);
   const zhLinkTitle = page.langlinks?.[0]?.["*"];
+  const viTitle = isCleanVietnamese(page.title) ? page.title : topTitle;
 
   let zhText = "";
-  let resolvedTitle = page.title || topTitle;
   if (zhLinkTitle) {
     const zhSummary = await fetchZhSummary(zhLinkTitle).catch(() => null);
     if (zhSummary) {
       zhText = zhSummary.zh;
-      resolvedTitle = zhSummary.title;
     }
   }
 
   if (!zhText && viExtract) {
     zhText = cleanSpokenExtract(await translateText(viExtract, "zh-CN").catch(() => ""), true);
   }
-  if (!zhText) return null;
+  if (!zhText || !hasHanzi(zhText)) return null;
 
-  const viFinal = viExtract || cleanSpokenExtract(await translateText(zhText, "vi").catch(() => ""), false);
+  let viFinal = viExtract;
+  if (!isCleanVietnamese(viFinal)) {
+    viFinal = cleanSpokenExtract(await translateText(zhText, "vi").catch(() => ""), false);
+  }
+  if (!isCleanVietnamese(viFinal)) return null;
+
   return {
     status: "ok",
     source: "wiki",
-    title: resolvedTitle,
+    title: isCleanVietnamese(viTitle) ? viTitle : viFinal.split(/[,.]/)[0].trim(),
     zh: zhText,
-    vi: viFinal || resolvedTitle
+    vi: viFinal
   };
 }
 

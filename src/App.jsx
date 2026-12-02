@@ -142,7 +142,7 @@ export default function App() {
             className="flex items-center gap-2.5 active:scale-95 transition-transform"
           >
             <img 
-              src="/app-icon.webp" 
+              src="/app-icon.webp?v=2" 
               alt="Chinese AI Talk Robot" 
               className="w-10 h-10 rounded-2xl shadow-lg shadow-purple-500/30 object-cover border border-purple-500/30"
             />

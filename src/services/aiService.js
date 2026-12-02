@@ -1229,7 +1229,7 @@ function shouldQueryLiveWiki(raw) {
   }
 
   const hasFactCue =
-    /(là ai|là gì|ở đâu|nằm ở|tại sao|vì sao|khi nào|bao nhiêu|nước nào|thủ đô|lịch sử|kể về|nói về|giải thích|tìm hiểu|biết về|có biết|ai phát minh|ai sáng lập|của nước nào|谁是|是谁|是什么|在哪|为什么|介绍|怎么形成)/i.test(
+    /(là ai|là gì|ở đâu|nằm ở|tại sao|vì sao|khi nào|bao nhiêu|nước nào|thủ đô|lịch sử|tiểu sử|kể về|nói về|giải thích|tìm hiểu|biết về|có biết|tra cứu|ai phát minh|ai sáng lập|của nước nào|谁是|是谁|是什么|在哪|为什么|介绍一下|怎么形成)/i.test(
       lower
     );
   if (hasFactCue) return true;
@@ -1239,7 +1239,8 @@ function shouldQueryLiveWiki(raw) {
   const startsPronoun = /^(?:bạn|mình|tôi|em|anh|chị|hôm nay|ngày mai|tuần|你|我|今天|明天)\b/i.test(lower);
   if (/[?？]$/.test(clean) && !startsPronoun) return true;
 
-  return !startsPronoun && clean.length >= 3 && clean.length <= 55;
+  // Only match capitalized multi-word proper-noun topics in Latin script (never casual spoken Chinese STT)
+  return !startsPronoun && !/[\u4e00-\u9fff]/.test(clean) && /^[A-ZÀ-Ỹ][^\s]+(?:\s+[^\s]+){1,5}$/.test(clean);
 }
 
 async function fetchKnowledgeEndpoint(params) {
@@ -1250,7 +1251,7 @@ async function fetchKnowledgeEndpoint(params) {
       : `${(typeof process !== "undefined" && process.env?.CHINESE_AI_SERVER_URL) || "http://localhost:3000"}/api/knowledge?${qs}`;
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2800) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(3400) });
     if (!res.ok) return null;
     const data = await res.json();
     return data?.status === "ok" && data.zh ? data : null;
@@ -1265,9 +1266,9 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
       type: "translate",
       q: trace.liveTranslateQuery
     });
-    if (data?.zh) {
-      const zh = `记好啦${trace.nameSuffixZh}！这句话在中文里可以说：“${data.zh}”。听起来是不是很地道？试着跟我读一遍，或者告诉我你想在哪种场合用它？`;
-      const vi = `Ghi nhớ ngay nhé${trace.nameSuffixVi}! Câu "${data.vi}" nói bằng tiếng Trung tự nhiên là "${data.zh}". Bạn thử đọc theo mình một lần xem, hay muốn dùng câu này trong tình huống nào?`;
+    if (data?.zh && /[\u4e00-\u9fff]/.test(data.zh) && !/[\u4e00-\u9fff]/.test(data.vi || "")) {
+      const zh = `记好啦${trace.nameSuffixZh}！这句话可以说：“${data.zh}”。试着跟我读一遍吧？`;
+      const vi = `Ghi nhớ ngay nhé${trace.nameSuffixVi}! Câu "${data.vi}" nói bằng tiếng Trung là "${data.zh}". Bạn thử đọc theo mình một lần xem?`;
       return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
     }
     return null;
@@ -1278,9 +1279,10 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
       type: "wiki",
       q: message.trim()
     });
-    if (data?.zh) {
-      const zh = `我知道哦${trace.nameSuffixZh}！${ensureZhSentenceEnd(data.zh)} 你平时也常关注这类知识吗？`;
-      const vi = `Mình biết chứ${trace.nameSuffixVi}! Về "${data.title}": ${data.vi} Bạn cũng hay tìm hiểu về chủ đề này đúng không?`;
+    if (data?.zh && data?.vi && !/[\u4e00-\u9fff]/.test(data.vi)) {
+      const cleanTitle = data.title && !/[\u4e00-\u9fff]/.test(data.title) ? `Về "${data.title}": ` : "";
+      const zh = `我知道哦${trace.nameSuffixZh}！${ensureZhSentenceEnd(data.zh)} 你也感兴趣吗？`;
+      const vi = `Mình biết chứ${trace.nameSuffixVi}! ${cleanTitle}${data.vi} Bạn cũng quan tâm chủ đề này đúng không?`;
       return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
     }
   }

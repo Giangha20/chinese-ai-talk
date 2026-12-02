@@ -101,7 +101,7 @@ export default function TripleLineSubtitle({
             </span>
           ) : (
             <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-semibold flex items-center gap-1.5">
-              <img src="/app-icon.webp" alt="AI Robot" className="w-4 h-4 rounded-full object-cover shadow-sm" />
+              <img src="/app-icon.webp?v=2" alt="AI Robot" className="w-4 h-4 rounded-full object-cover shadow-sm" />
               AI Thông Minh
             </span>
           )}
