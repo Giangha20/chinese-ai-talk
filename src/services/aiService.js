@@ -68,6 +68,7 @@ export async function sendChatMessage({
   history = [],
   persona,
   hskLevel = "HSK 2",
+  userName = "Học Viên",
   apiKey = "",
   apiProvider = "gemini"
 }) {
@@ -77,9 +78,9 @@ export async function sendChatMessage({
   if (apiKey && apiKey.trim().length > 10) {
     try {
       if (apiProvider === "gemini") {
-        return await callGeminiAPI({ message, history, persona, hskLevel, apiKey, grammarCheck });
+        return await callGeminiAPI({ message, history, persona, hskLevel, userName, apiKey, grammarCheck });
       } else if (apiProvider === "openai") {
-        return await callOpenAIAPI({ message, history, persona, hskLevel, apiKey, grammarCheck });
+        return await callOpenAIAPI({ message, history, persona, hskLevel, userName, apiKey, grammarCheck });
       }
     } catch (err) {
       console.warn("Cloud API error, falling back to intelligent conversational engine:", err);
@@ -87,15 +88,19 @@ export async function sendChatMessage({
   }
 
   // Natural Human-to-Human Conversational Engine
-  return generateHumanLikeResponse({ message, history, persona, hskLevel, grammarCheck });
+  return generateHumanLikeResponse({ message, history, persona, hskLevel, userName, grammarCheck });
 }
 
 /**
  * Natural Human-to-Human Conversational Engine with Rich Varied Answers
  */
-function generateHumanLikeResponse({ message, history, persona, hskLevel, grammarCheck }) {
+function generateHumanLikeResponse({ message, persona, userName = "Học Viên", grammarCheck }) {
   const raw = message.trim();
   const lower = raw.toLowerCase();
+  const cleanLearner = (userName || "").trim();
+  const hasCustomName = cleanLearner && cleanLearner.toLowerCase() !== "học viên";
+  const nameSuffixZh = hasCustomName ? `，${cleanLearner}` : "";
+  const nameSuffixVi = hasCustomName ? ` ${cleanLearner}` : "";
 
   const now = new Date();
   const currentHour = now.getHours();
@@ -272,8 +277,33 @@ function generateHumanLikeResponse({ message, history, persona, hskLevel, gramma
     };
   }
 
+  // 6f (Check FIRST!). Asking if AI remembers learner's name ("tên tôi là gì", "nhớ tên mình không", "我叫什么")
+  else if (lower.includes("我叫什么") || lower.includes("我是谁") || lower.includes("tên tôi là gì") || lower.includes("tên mình là gì") || lower.includes("tôi tên gì") || lower.includes("mình tên gì") || lower.includes("tên tôi") || lower.includes("tên mình") || lower.includes("tôi là ai") || lower.includes("mình là ai") || lower.includes("nhớ tên")) {
+    chosen = hasCustomName
+      ? pickNonRepetitive("learner_name_known", [
+          {
+            zh: `哈哈，当然记得啦${nameSuffixZh}！你是${cleanLearner}嘛，我们是最好的中文练习伙伴！今天想练习什么话题呀？`,
+            vi: `Haha, dĩ nhiên là nhớ chứ${nameSuffixVi}! Bạn là ${cleanLearner} mà, tụi mình là bạn đồng hành luyện tiếng Trung ăn ý nhất đấy! Hôm nay muốn luyện chủ đề gì nào?`
+          },
+          {
+            zh: `你叫${cleanLearner}呀！我一直都记在心里呢。最近中文口语练习得怎么样啦${nameSuffixZh}？`,
+            vi: `Bạn tên là ${cleanLearner} chứ ai! Mình luôn ghi nhớ trong lòng đó. Dạo này việc luyện khẩu ngữ tiếng Trung sao rồi${nameSuffixVi}?`
+          }
+        ])
+      : {
+          zh: "我还没记住你的名字呢！你可以点击右上角的“设置”，在个人资料里填上你的名字，以后我就一直叫你的名字啦！",
+          vi: "Mình chưa lưu tên của bạn đâu! Bạn có thể bấm vào mục Cài Đặt để nhập tên người học, từ giờ mình sẽ luôn gọi đúng tên bạn nha!"
+        };
+  }
+
   // 6a. User introduces their name ("我叫...", "我的名字是...", "tôi tên là...", "mình tên là...")
-  else if (lower.startsWith("我叫") || lower.includes("我的名字是") || (lower.startsWith("我是") && !lower.includes("我是谁")) || lower.includes("tôi tên là") || lower.includes("mình tên là") || lower.includes("tên tôi là")) {
+  else if (
+    (lower.startsWith("我叫") && !lower.includes("什么")) ||
+    (lower.includes("我的名字是") && !lower.includes("什么")) ||
+    (lower.startsWith("我是") && !lower.includes("我是谁")) ||
+    lower.includes("tôi tên là") ||
+    lower.includes("mình tên là")
+  ) {
     const rawName = raw.replace(/^(我叫|我的名字是|我是|tôi tên là|mình tên là|tên tôi là|tên là)\s*/i, "").replace(/[。？！.?!]/g, "").trim();
     chosen = pickNonRepetitive("user_name_intro", [
       {
@@ -343,28 +373,28 @@ function generateHumanLikeResponse({ message, history, persona, hskLevel, gramma
   else if (lower.includes("叫什么") || lower.includes("名字") || lower.includes("你是谁") || lower.includes("tên") || lower.includes("bạn là ai") || lower.includes("ai thế") || lower.includes("xưng hô")) {
     chosen = pickNonRepetitive("identity_name", [
       {
-        zh: `哈喽！我是你的${persona.role}——${persona.name.split(" ")[0]}！全天24小时在这儿陪你唠嗑、练口语。你叫什么名字呀？我怎么称呼你最亲切？`,
-        vi: `Hê-lô! Mình là ${persona.role} của bạn – ${persona.name.split(" ")[0]} đây! Mình ở đây 24/7 đồng hành tâm sự, luyện khẩu ngữ cùng bạn. Bạn tên là gì thế? Mình gọi bạn thế nào cho thân thiết nhất nè?`
+        zh: `哈喽${nameSuffixZh}！我是你的${persona.role}——${persona.name.split(" ")[0]}！全天24小时在这儿陪你唠嗑、练口语。今天你想聊点什么呀？`,
+        vi: `Hê-lô${nameSuffixVi}! Mình là ${persona.role} của bạn – ${persona.name.split(" ")[0]} đây! Mình ở đây 24/7 đồng hành tâm sự, luyện khẩu ngữ cùng bạn. Hôm nay bạn muốn trò chuyện gì nào?`
       },
       {
-        zh: `我是${persona.name.split(" ")[0]}呀！你的专属中文口语AI私教。别拘束，就把我当成你最铁的中国朋友就好！你今天心情怎么样？`,
-        vi: `Mình là ${persona.name.split(" ")[0]} nè! Gia sư AI khẩu ngữ tiếng Trung riêng của bạn. Đừng e ngại nhé, cứ coi mình như người bạn Trung Quốc thân thiết nhất của bạn vậy! Hôm nay tâm trạng bạn thế nào?`
+        zh: `我是${persona.name.split(" ")[0]}呀${nameSuffixZh}！你的专属中文口语AI私教。别拘束，就把我当成你最铁的中国朋友就好！你今天心情怎么样？`,
+        vi: `Mình là ${persona.name.split(" ")[0]} nè${nameSuffixVi}! Gia sư AI khẩu ngữ tiếng Trung riêng của bạn. Đừng e ngại nhé, cứ coi mình như người bạn Trung Quốc thân thiết nhất của bạn vậy! Hôm nay tâm trạng bạn thế nào?`
       }
     ]);
   }
   else if (lower.includes("你好") || lower.includes("xin chào") || lower.includes("chào") || lower.includes("hello") || lower.includes("hi") || lower.includes("哈喽") || lower.includes("嗨")) {
     chosen = pickNonRepetitive("greetings_human", [
       {
-        zh: "哈喽！今天又看到你来打卡练习啦，真有毅力！今天想跟我聊点什么好玩的事情？",
-        vi: "Hê-lô! Hôm nay lại thấy bạn ghé luyện tập rồi, kiên trì thật đấy! Hôm nay muốn trò chuyện với mình về chuyện gì vui nào?"
+        zh: `哈喽${nameSuffixZh}！今天又看到你来打卡练习啦，真有毅力！今天想跟我聊点什么好玩的事情？`,
+        vi: `Hê-lô${nameSuffixVi}! Hôm nay lại thấy bạn ghé luyện tập rồi, kiên trì thật đấy! Hôm nay muốn trò chuyện với mình về chuyện gì vui nào?`
       },
       {
-        zh: "你好呀！很高兴又听到你的声音。今天一整天过得开心吗？",
-        vi: "Xin chào bạn nha! Rất vui được gặp lại và nghe giọng bạn. Hôm nay cả ngày trôi qua có vui vẻ không?"
+        zh: `你好呀${nameSuffixZh}！很高兴又听到你的声音。今天一整天过得开心吗？`,
+        vi: `Xin chào${nameSuffixVi} nha! Rất vui được gặp lại và nghe giọng bạn. Hôm nay cả ngày trôi qua có vui vẻ không?`
       },
       {
-        zh: "嗨！今天精力充沛吧？准备好跟我一起用中文轻松聊上几句了吗？",
-        vi: "Hi! Hôm nay tràn đầy năng lượng chứ? Đã sẵn sàng cùng mình nói vài câu tiếng Trung thật thoải mái chưa nào?"
+        zh: `嗨${nameSuffixZh}！今天精力充沛吧？准备好跟我一起用中文轻松聊上几句了吗？`,
+        vi: `Hi${nameSuffixVi}! Hôm nay tràn đầy năng lượng chứ? Đã sẵn sàng cùng mình nói vài câu tiếng Trung thật thoải mái chưa nào?`
       }
     ]);
   }
@@ -564,13 +594,14 @@ function generateHumanLikeResponse({ message, history, persona, hskLevel, gramma
 /**
  * Call Gemini API with structured JSON output
  */
-async function callGeminiAPI({ message, history, persona, hskLevel, apiKey, grammarCheck }) {
+async function callGeminiAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
   const systemInstruction = `
 Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语".
 Bạn đang nhập vai nhân vật: ${persona.name} (${persona.role}).
 Tính cách & văn phong: ${persona.promptPersona}.
+Tên người học: ${userName}. Hãy gọi tên người học một cách tự nhiên thân thiện khi phù hợp.
 Trình độ người học: ${hskLevel}.
 
 QUY TẮC BẮT BUỘC:
@@ -641,13 +672,13 @@ YÊU CẦU ĐẦU RA BẮT BUỘC (JSON thuần, không có backticks):
 /**
  * Call OpenAI API with structured JSON output
  */
-async function callOpenAIAPI({ message, history, persona, hskLevel, apiKey, grammarCheck }) {
+async function callOpenAIAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck: _grammarCheck }) {
   const endpoint = "https://api.openai.com/v1/chat/completions";
 
   const messages = [
     {
       role: "system",
-      content: `Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语". Nhân vật: ${persona.name}. Trình độ: ${hskLevel}. TRẢ LỜI TRỰC TIẾP VÀO CÂU HỎI, TỰ NHIÊN NHƯ NGƯỜI THẬT, KHÔNG LẶP CÂU. Trả về JSON thuần: {"zh": "...", "pinyin": "...", "vi": "...", "errorCorrection": null}`
+      content: `Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语". Nhân vật: ${persona.name}. Tên người học: ${userName}. Trình độ: ${hskLevel}. TRẢ LỜI TRỰC TIẾP VÀO CÂU HỎI, TỰ NHIÊN NHƯ NGƯỜI THẬT, KHÔNG LẶP CÂU. Trả về JSON thuần: {"zh": "...", "pinyin": "...", "vi": "...", "errorCorrection": null}`
     }
   ];
 

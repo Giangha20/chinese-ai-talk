@@ -16,51 +16,52 @@ import PersonasScenariosView from "./components/chat/PersonasScenariosView.jsx";
 import SmartDictionaryModal from "./components/dictionary/SmartDictionaryModal.jsx";
 import SettingsView from "./components/settings/SettingsView.jsx";
 
-// Data
+// Data & Services
 import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
+import { progressService } from "./services/progressService.js";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("home"); // home | chat | assessment | practice | scenarios | dictionary | settings
   const [currentPersona, setCurrentPersona] = useState(AI_PERSONAS[0]);
   const [scenario, setScenario] = useState(null);
-  const [currentVoice, setCurrentVoice] = useState(AI_VOICE_PROFILES[0]);
   const [assessmentTargetSentence, setAssessmentTargetSentence] = useState("你好，我想学习中文。");
   const [lookupWord, setLookupWord] = useState(null);
   const [isDictionaryModalOpen, setIsDictionaryModalOpen] = useState(false);
 
   // Settings State with LocalStorage persistence
   const [settings, setSettings] = useState(() => {
+    const defaults = {
+      userName: "Học Viên",
+      showPinyin: true,
+      showVietnamese: true,
+      fontSize: "medium",
+      speechRate: 1.0,
+      volume: 100,
+      hskLevel: "HSK 2",
+      voiceId: AI_VOICE_PROFILES[0].id,
+      apiKey: "",
+      apiProvider: "gemini",
+      errorCorrectionMode: "detailed",
+      theme: "dark"
+    };
     try {
       const saved = localStorage.getItem("chinese_ai_settings");
-      return saved ? JSON.parse(saved) : {
-        showPinyin: true,
-        showVietnamese: true,
-        fontSize: "medium",
-        speechRate: 1.0,
-        volume: 100,
-        hskLevel: "HSK 2",
-        apiKey: "",
-        apiProvider: "gemini",
-        errorCorrectionMode: "detailed",
-        theme: "dark"
-      };
+      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
     } catch {
-      return {
-        showPinyin: true,
-        showVietnamese: true,
-        fontSize: "medium",
-        speechRate: 1.0,
-        volume: 100,
-        hskLevel: "HSK 2",
-        apiKey: "",
-        apiProvider: "gemini",
-        errorCorrectionMode: "detailed",
-        theme: "dark"
-      };
+      return defaults;
     }
   });
 
+  const [currentVoice, setCurrentVoice] = useState(() => {
+    const found = AI_VOICE_PROFILES.find(v => v.id === settings?.voiceId);
+    return found || AI_VOICE_PROFILES[0];
+  });
   const [themeMode, setThemeMode] = useState(settings?.theme || "dark");
+
+  // Keep progressService synchronized with active learner name
+  useEffect(() => {
+    progressService.setLearner(settings?.userName || "Học Viên");
+  }, [settings?.userName]);
 
   // Sync theme with body class
   useEffect(() => {
@@ -73,10 +74,27 @@ export default function App() {
     }
   }, [themeMode]);
 
-  // Save settings update
+  // Save settings update & keep per-learner profile synchronized
   const handleUpdateSettings = (newSettings) => {
-    setSettings(newSettings);
-    localStorage.setItem("chinese_ai_settings", JSON.stringify(newSettings));
+    const normalized = {
+      ...newSettings,
+      userName: (newSettings?.userName || "").trim() || "Học Viên"
+    };
+    progressService.setLearner(normalized.userName);
+    if (normalized.userName.toLowerCase() !== "học viên") {
+      progressService.saveLearnerProfile({
+        userName: normalized.userName,
+        hskLevel: normalized.hskLevel,
+        voiceId: normalized.voiceId || currentVoice.id
+      });
+    }
+    setSettings(normalized);
+    localStorage.setItem("chinese_ai_settings", JSON.stringify(normalized));
+  };
+
+  const handleSelectVoiceProfile = (voice) => {
+    setCurrentVoice(voice);
+    handleUpdateSettings({ ...settings, voiceId: voice.id });
   };
 
   const handleToggleTheme = (mode) => {
@@ -200,6 +218,15 @@ export default function App() {
             )}
           </button>
 
+          {/* Active Learner Badge (click opens Settings to rename or switch user) */}
+          <button
+            onClick={() => setActiveTab("settings")}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold text-purple-300 border border-purple-500/20 max-w-[110px] sm:max-w-[150px]"
+            title="Đổi tên người học trong Cài Đặt"
+          >
+            <span className="truncate">{settings?.userName || "Học Viên"}</span>
+          </button>
+
           {/* Current Persona Badge (quick click opens chat) */}
           <button
             onClick={() => setActiveTab("chat")}
@@ -215,7 +242,7 @@ export default function App() {
       <main className="flex-1 overflow-x-hidden pb-24 lg:pb-8">
         {activeTab === "home" && (
           <DashboardView
-            userName="Học Viên"
+            userName={settings?.userName || "Học Viên"}
             hskLevel={settings?.hskLevel || "HSK 2"}
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             onNavigate={(tab) => setActiveTab(tab)}
@@ -224,14 +251,15 @@ export default function App() {
 
         {activeTab === "chat" && (
           <VoiceChatRoom
-            key={`${currentPersona.id}:${scenario?.id ?? ""}`}
+            key={`${currentPersona.id}:${scenario?.id ?? ""}:${settings?.userName || "Học Viên"}`}
             scenario={scenario}
+            userName={settings?.userName || "Học Viên"}
             currentPersona={currentPersona}
             allPersonas={AI_PERSONAS}
             onSelectPersona={handleSelectPersona}
             currentVoice={currentVoice}
             allVoices={AI_VOICE_PROFILES}
-            onSelectVoice={setCurrentVoice}
+            onSelectVoice={handleSelectVoiceProfile}
             hskLevel={settings?.hskLevel || "HSK 2"}
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             settings={settings}
@@ -276,7 +304,7 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             currentVoice={currentVoice}
             allVoices={AI_VOICE_PROFILES}
-            onSelectVoice={setCurrentVoice}
+            onSelectVoice={handleSelectVoiceProfile}
             themeMode={themeMode}
             onToggleTheme={handleToggleTheme}
           />

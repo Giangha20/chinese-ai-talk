@@ -32,12 +32,13 @@ export default function DashboardView({
   const [recentSessions, setRecentSessions] = useState(progressService.getRecentSessions(4));
   const [showLevelModal, setShowLevelModal] = useState(false);
 
-  // Sync real stats & charts whenever dashboard mounts or period changes
+  // Sync real stats & charts whenever dashboard mounts, period changes, or learner profile switches
   useEffect(() => {
+    progressService.setLearner(userName);
     setStats(progressService.getStats());
     setChartData(progressService.getChartData(chartPeriod));
     setRecentSessions(progressService.getRecentSessions(4));
-  }, [chartPeriod]);
+  }, [chartPeriod, userName]);
 
   return (
     <div className="max-w-4xl mx-auto px-2 sm:px-4 py-3 sm:py-4 space-y-4 sm:space-y-5">

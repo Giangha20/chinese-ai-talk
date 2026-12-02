@@ -18,7 +18,8 @@ export default function TripleLineSubtitle({
   fontSize = "medium", // "small" | "medium" | "large"
   onWordClick,
   onReplay,
-  isUser = false
+  isUser = false,
+  userLabel = "Bạn nói"
 }) {
   const [copied, setCopied] = React.useState(false);
 
@@ -96,7 +97,7 @@ export default function TripleLineSubtitle({
         <span className="font-medium flex items-center gap-1.5">
           {isUser ? (
             <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-semibold">
-              Bạn nói
+              {userLabel}
             </span>
           ) : (
             <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-semibold flex items-center gap-1.5">

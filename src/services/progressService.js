@@ -2,6 +2,17 @@
 // Persisted in LocalStorage with real dates, timestamps, session logging & accurate chart calculations
 
 const STORAGE_KEY = "chinese_ai_real_progress";
+const PROFILES_KEY = "chinese_ai_learner_profiles";
+
+function hasStorage() {
+  return typeof localStorage !== "undefined";
+}
+
+function getStorageKeyForLearner(name) {
+  const clean = (name || "").trim();
+  if (!clean || clean.toLowerCase() === "học viên") return STORAGE_KEY;
+  return `${STORAGE_KEY}__${encodeURIComponent(clean.toLowerCase())}`;
+}
 
 export function getTodayString() {
   const now = new Date();
@@ -70,13 +81,98 @@ export function calculateRealStreak(sessions) {
 
 class ProgressService {
   constructor() {
+    let initialName = "Học Viên";
+    try {
+      if (hasStorage()) {
+        const savedSettings = localStorage.getItem("chinese_ai_settings");
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed?.userName) initialName = parsed.userName;
+        }
+      }
+    } catch {
+      // fallback default
+    }
+    this.activeLearnerName = initialName;
+    this.storageKey = getStorageKeyForLearner(initialName);
     this.data = this.loadData();
     this.syncStreak();
   }
 
+  getSavedLearners() {
+    if (!hasStorage()) return [];
+    try {
+      const raw = localStorage.getItem(PROFILES_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveLearnerProfile({ userName, hskLevel, voiceId }) {
+    if (!hasStorage()) return [];
+    const clean = (userName || "").trim();
+    if (!clean) return this.getSavedLearners();
+
+    const list = this.getSavedLearners();
+    const norm = clean.toLowerCase();
+    const existingIdx = list.findIndex(p => (p.userName || "").trim().toLowerCase() === norm);
+    const entry = {
+      userName: clean,
+      hskLevel: hskLevel || "HSK 2",
+      voiceId: voiceId || "female_teacher",
+      updatedAt: Date.now()
+    };
+
+    const next = existingIdx >= 0
+      ? list.map((item, i) => (i === existingIdx ? { ...item, ...entry } : item))
+      : [...list, entry];
+
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  setLearner(name) {
+    const clean = (name || "").trim() || "Học Viên";
+    const nextKey = getStorageKeyForLearner(clean);
+    if (nextKey === this.storageKey) {
+      this.activeLearnerName = clean;
+      return this.data;
+    }
+
+    // If migrating from initial default "Học Viên" to the very first named profile, carry over existing sessions cleanly
+    if (hasStorage() && this.storageKey === STORAGE_KEY && nextKey !== STORAGE_KEY && this.getSavedLearners().length <= 1) {
+      const targetExisting = localStorage.getItem(nextKey);
+      const defaultRaw = localStorage.getItem(STORAGE_KEY);
+      if (!targetExisting && defaultRaw) {
+        localStorage.setItem(nextKey, defaultRaw);
+      }
+    }
+
+    this.activeLearnerName = clean;
+    this.storageKey = nextKey;
+    this.data = this.loadData();
+    this.syncStreak();
+    return this.data;
+  }
+
+  clearCurrentLearnerProgress() {
+    const fresh = {
+      streak: 0,
+      lastStudyDate: null,
+      sessions: []
+    };
+    this.saveData(fresh);
+    return fresh;
+  }
+
   loadData() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!hasStorage()) {
+        return { streak: 0, lastStudyDate: null, sessions: [] };
+      }
+      const raw = localStorage.getItem(this.storageKey || STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         // Clean out legacy fake mock sessions
@@ -104,7 +200,9 @@ class ProgressService {
 
   saveData(data) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if (hasStorage()) {
+        localStorage.setItem(this.storageKey || STORAGE_KEY, JSON.stringify(data));
+      }
       this.data = data;
     } catch (e) {
       console.warn("Error saving progress data:", e);

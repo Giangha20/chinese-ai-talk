@@ -15,7 +15,8 @@ import { convertToPinyin } from "../../services/pinyinService.js";
 import { progressService } from "../../services/progressService.js";
 
 export default function VoiceChatRoom({
-  scenario = null,
+  scenario: _scenario = null,
+  userName = "Học Viên",
   currentPersona,
   allPersonas,
   onSelectPersona,
@@ -43,10 +44,27 @@ export default function VoiceChatRoom({
   const [voiceGenderFilter, setVoiceGenderFilter] = useState("all");
   const [isContinuousMode, setIsContinuousMode] = useState(true);
   const [currentPlayingMsgId, setCurrentPlayingMsgId] = useState(null);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   const isContinuousActiveRef = useRef(false);
   const continuousTimerRef = useRef(null);
   const chatScrollRef = useRef(null);
+
+  const buildGreetingMessage = (persona, learner) => {
+    const base = persona.greetings;
+    const clean = (learner || "").trim();
+    const hasCustom = clean && clean.toLowerCase() !== "học viên";
+    const zh = hasCustom ? `${clean}你好！${base.zh}` : base.zh;
+    const vi = hasCustom ? `Chào ${clean}! ${base.vi}` : base.vi;
+    return {
+      id: `init-${Date.now()}`,
+      role: "assistant",
+      zh,
+      pinyin: convertToPinyin(zh),
+      vi,
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    };
+  };
 
   // Cleanup on unmount
   useEffect(() => {
@@ -67,22 +85,12 @@ export default function VoiceChatRoom({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Initialize first greeting when persona changes
+  // Initialize first greeting when persona or learner profile mounts
   useEffect(() => {
     if (messages.length === 0 && currentPersona) {
-      const greeting = currentPersona.greetings;
-      setMessages([
-        {
-          id: "init-1",
-          role: "assistant",
-          zh: greeting.zh,
-          pinyin: greeting.pinyin,
-          vi: greeting.vi,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-        }
-      ]);
+      setMessages([buildGreetingMessage(currentPersona, userName)]);
     }
-  }, [currentPersona]);
+  }, [currentPersona, userName, messages.length]);
 
   // Auto-scroll on new message
   useEffect(() => {
@@ -123,6 +131,7 @@ export default function VoiceChatRoom({
   // Handle Play AI Speech with current Neural Voice & Synchronized Callbacks
   const playSpeech = (text, callbacks = {}) => {
     if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+    setAudioBlocked(false);
 
     speechService.speak({
       text,
@@ -130,9 +139,13 @@ export default function VoiceChatRoom({
       rate: speechRate,
       volume: (settings?.volume || 100) / 100,
       onStart: () => {
+        setAudioBlocked(false);
         setOrbState("speaking");
         setHighlightCue({ activeStart: -1, activeEnd: -1, spokenUntil: -1 });
         if (callbacks.onStart) callbacks.onStart();
+      },
+      onAudioBlocked: () => {
+        setAudioBlocked(true);
       },
       onBoundary: (cue) => {
         if (cue === null || cue === -1) {
@@ -174,6 +187,8 @@ export default function VoiceChatRoom({
   // Shared replay helper for message cards & bottom bar button
   const handleReplayMessage = (msg) => {
     if (!msg) return;
+    speechService.unlockAudio();
+    setAudioBlocked(false);
     setCurrentPlayingMsgId(msg.id);
     playSpeech(msg.zh, {
       onEnd: () => {
@@ -185,6 +200,9 @@ export default function VoiceChatRoom({
 
   // Toggle Microphone (Supports Voice Interruption & Continuous Hands-free Mode)
   const handleToggleMic = () => {
+    // Critical on iOS Safari / Android Chrome: unlock speaker audio synchronously on mic tap!
+    speechService.unlockAudio();
+    setAudioBlocked(false);
     if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
 
     // 1. If AI is speaking -> Tap mic to immediately INTERRUPT AI and start speaking!
@@ -241,6 +259,7 @@ export default function VoiceChatRoom({
         history: messages,
         persona: currentPersona,
         hskLevel: hskLevel || "HSK 2",
+        userName: userName || "Học Viên",
         apiKey: settings?.apiKey || "",
         apiProvider: settings?.apiProvider || "gemini"
       });
@@ -302,6 +321,7 @@ export default function VoiceChatRoom({
   const handleSendText = (e) => {
     e.preventDefault();
     if (!inputText.trim()) return;
+    speechService.unlockAudio();
     handleUserSubmitted(inputText.trim(), false);
   };
 
@@ -312,17 +332,7 @@ export default function VoiceChatRoom({
     setCurrentPlayingMsgId(null);
     setOrbState("idle");
     setLastErrorCorrection(null);
-    const greeting = currentPersona.greetings;
-    setMessages([
-      {
-        id: `init-${Date.now()}`,
-        role: "assistant",
-        zh: greeting.zh,
-        pinyin: greeting.pinyin,
-        vi: greeting.vi,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      }
-    ]);
+    setMessages([buildGreetingMessage(currentPersona, userName)]);
   };
 
   const filteredVoices = allVoices.filter(v => {
@@ -531,11 +541,23 @@ export default function VoiceChatRoom({
           </div>
         )}
 
+        {audioBlocked && latestAiMessage && (
+          <div className="mb-2 flex justify-center">
+            <button
+              type="button"
+              onClick={() => handleReplayMessage(latestAiMessage)}
+              className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-500 to-purple-600 text-white text-xs font-bold shadow-lg flex items-center gap-2 active:scale-95 transition-all"
+            >
+              <Volume2 className="w-4 h-4 animate-bounce" />
+              Chạm để bật âm thanh AI nói trên điện thoại
+            </button>
+          </div>
+        )}
+
         {messages.map((msg) => (
           <TripleLineSubtitle
             key={msg.id}
             zh={msg.zh}
-            pinyin={msg.pinyin}
             vi={msg.vi}
             highlightCue={
               msg.id === (currentPlayingMsgId || latestAiMessage?.id) && orbState === "speaking"
@@ -546,6 +568,7 @@ export default function VoiceChatRoom({
             showVietnamese={settings?.showVietnamese ?? true}
             fontSize={settings?.fontSize || (isMobile ? "small" : "medium")}
             isUser={msg.role === "user"}
+            userLabel={userName && userName.toLowerCase() !== "học viên" ? `${userName}` : "Bạn nói"}
             onWordClick={onWordLookup}
             onReplay={() => handleReplayMessage(msg)}
           />
@@ -744,6 +767,7 @@ export default function VoiceChatRoom({
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => {
+                            speechService.unlockAudio();
                             speechService.speak({
                               text: v.previewText,
                               voiceProfile: v,

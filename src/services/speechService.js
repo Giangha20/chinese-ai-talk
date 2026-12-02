@@ -1,14 +1,23 @@
 // Speech-to-Text (STT) and Neural Text-to-Speech (TTS) Engine
-// Supports Microsoft Edge Neural Voices via /api/tts + Fallback to Device Web Speech API
+// Supports Microsoft Edge Neural Voices via /api/tts + Unlocked Mobile Audio (<audio> + AudioContext) + Device Fallback
+
+const SILENT_WAV_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
 class SpeechService {
   constructor() {
     this.synth = typeof window !== "undefined" ? window.speechSynthesis : null;
     this.currentAudio = null;
+    this.sharedAudio = null;
+    this.sharedAudioUnlocked = false;
+    this.audioCtx = null;
+    this.audioCtxUnlocked = false;
+    this.synthUnlocked = false;
+    this.currentSourceNode = null;
     this.currentUtterance = null;
     this.isSpeaking = false;
     this.recognition = null;
     this.isListening = false;
+    this.lastMicStopAt = 0;
     this.highlightInterval = null;
     this.highlightTimeout = null;
     this.activeSpeechId = 0;
@@ -16,11 +25,118 @@ class SpeechService {
     this.syncRafId = null;
     this.activeObjectUrl = null;
 
-    if (typeof window !== "undefined" && this.synth) {
-      this.initVoices();
-      if (this.synth.onvoiceschanged !== undefined) {
-        this.synth.onvoiceschanged = () => this.initVoices();
+    if (typeof window !== "undefined") {
+      if (this.synth) {
+        this.initVoices();
+        if (this.synth.onvoiceschanged !== undefined) {
+          this.synth.onvoiceschanged = () => this.initVoices();
+        }
       }
+
+      // Passive capture listener ensures mobile browsers (iOS Safari / Android Chrome)
+      // unlock shared <audio>, AudioContext, and speechSynthesis on the very first touch.
+      const handleFirstGesture = () => {
+        this.unlockAudio();
+      };
+      window.addEventListener("touchstart", handleFirstGesture, { capture: true, passive: true });
+      window.addEventListener("pointerdown", handleFirstGesture, { capture: true, passive: true });
+      window.addEventListener("click", handleFirstGesture, { capture: true, passive: true });
+    }
+  }
+
+  /**
+   * Persistent mobile-compliant <audio> singleton reused across turns so iOS Safari / Android Chrome
+   * preserves autoplay permission even after async fetch() or SpeechRecognition turns.
+   */
+  getSharedAudio() {
+    if (typeof document === "undefined") return null;
+    if (this.sharedAudio && document.body.contains(this.sharedAudio)) {
+      return this.sharedAudio;
+    }
+    let audio = document.getElementById("chinese_ai_shared_audio");
+    if (!audio) {
+      audio = document.createElement("audio");
+      audio.id = "chinese_ai_shared_audio";
+      audio.setAttribute("playsinline", "true");
+      audio.setAttribute("webkit-playsinline", "true");
+      audio.preload = "auto";
+      audio.style.display = "none";
+      document.body.appendChild(audio);
+    }
+    this.sharedAudio = audio;
+    return audio;
+  }
+
+  getAudioContext() {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.audioCtx || this.audioCtx.state === "closed") {
+      this.audioCtx = new AudioCtx();
+    }
+    return this.audioCtx;
+  }
+
+  /**
+   * Unlock iOS Safari / Android Chrome audio channels synchronously during a user tap/click.
+   */
+  unlockAudio() {
+    if (typeof window === "undefined") return;
+
+    // 1. Unlock Web Audio API AudioContext
+    try {
+      const ctx = this.getAudioContext();
+      if (ctx) {
+        if (ctx.state !== "running") {
+          ctx.resume().catch(() => {});
+        }
+        if (!this.audioCtxUnlocked) {
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          this.audioCtxUnlocked = true;
+        }
+      }
+    } catch {
+      // Ignore Web Audio lock errors on restricted frames
+    }
+
+    // 2. Unlock singleton <audio playsinline> element without interrupting active playback
+    try {
+      const audio = this.getSharedAudio();
+      if (audio && !this.sharedAudioUnlocked && !this.isSpeaking) {
+        audio.src = SILENT_WAV_URI;
+        audio.volume = 0.001;
+        const p = audio.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            this.sharedAudioUnlocked = true;
+            if (!this.isSpeaking) {
+              audio.pause();
+            }
+          }).catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore if called before first DOM mount
+    }
+
+    // 3. Unlock iOS SpeechSynthesis cleanly
+    try {
+      if (this.synth) {
+        if (this.synth.paused) this.synth.resume();
+        if (!this.synthUnlocked && !this.isSpeaking) {
+          const primer = new SpeechSynthesisUtterance("");
+          primer.volume = 0;
+          primer.lang = "zh-CN";
+          this.synth.speak(primer);
+          this.synthUnlocked = true;
+        }
+      }
+    } catch {
+      // Ignore speechSynthesis unlock errors
     }
   }
 
@@ -123,16 +239,103 @@ class SpeechService {
   }
 
   /**
-   * Decode base64 MP3 payload into an object URL for instant clock-synced playback.
+   * Decode base64 MP3 payload into raw bytes & object URL for clock-synced playback.
    */
-  decodeBase64AudioUrl(base64Str) {
+  decodeBase64Bytes(base64Str) {
     const binary = atob(base64Str);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
-    const blob = new Blob([bytes], { type: "audio/mpeg" });
-    return URL.createObjectURL(blob);
+    return bytes;
+  }
+
+  /**
+   * Play decoded MP3 bytes through unlocked Web Audio AudioContext (mobile autoplay backup)
+   * with 60fps clock-locked WordBoundary karaoke sync.
+   */
+  async playViaAudioContext(bytes, {
+    text,
+    boundaries = [],
+    playbackRate = 1.0,
+    volume = 1.0,
+    onStart = null,
+    onBoundary = null,
+    onEnd = null,
+    onAudioBlocked = null,
+    speechId
+  }) {
+    const ctx = this.getAudioContext();
+    if (!ctx) throw new Error("AudioContext unavailable");
+
+    if (ctx.state !== "running") {
+      await ctx.resume();
+    }
+    if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+
+    const audioBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
+    if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+
+    if (ctx.state !== "running") {
+      try {
+        await ctx.resume();
+      } catch {
+        // Check again below
+      }
+    }
+    if (ctx.state !== "running") {
+      if (onAudioBlocked) onAudioBlocked();
+      throw new Error("AudioContext suspended by browser autoplay policy");
+    }
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = volume;
+    gainNode.connect(ctx.destination);
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.playbackRate.value = playbackRate || 1.0;
+    source.connect(gainNode);
+    this.currentSourceNode = source;
+
+    const startCtxTime = ctx.currentTime;
+    let lastCueSig = "";
+
+    const emitCurrentCue = () => {
+      if (!this.isSpeaking || this.activeSpeechId !== speechId || !onBoundary) return;
+      const elapsed = Math.max(0, (ctx.currentTime - startCtxTime) * (playbackRate || 1.0));
+      const cue = this.resolveCueAtTime(text, boundaries, audioBuffer.duration, elapsed);
+      const sig = `${cue.activeStart}:${cue.activeEnd}:${cue.spokenUntil}`;
+      if (sig !== lastCueSig) {
+        lastCueSig = sig;
+        onBoundary(cue);
+      }
+    };
+
+    source.onended = () => {
+      if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+      this.syncRafId = null;
+      if (this.currentSourceNode === source) {
+        this.currentSourceNode = null;
+      }
+      if (this.activeSpeechId !== speechId) return;
+      this.isSpeaking = false;
+      if (onBoundary) onBoundary(null);
+      if (onEnd) onEnd();
+    };
+
+    source.start(0);
+    if (onStart) onStart();
+
+    if (onBoundary) {
+      const tick = () => {
+        if (!this.isSpeaking || this.activeSpeechId !== speechId || this.currentSourceNode !== source) return;
+        emitCurrentCue();
+        this.syncRafId = requestAnimationFrame(tick);
+      };
+      emitCurrentCue();
+      this.syncRafId = requestAnimationFrame(tick);
+    }
   }
 
   /**
@@ -147,6 +350,7 @@ class SpeechService {
     onBoundary = null,
     onEnd = null,
     onError = null,
+    onAudioBlocked = null,
     preferInstant = false
   }) {
     if (!text || !text.trim()) {
@@ -155,6 +359,9 @@ class SpeechService {
     }
 
     const cleanText = text.trim();
+
+    // Unlock mobile audio synchronously before stopping/fetching if called from a gesture
+    this.unlockAudio();
 
     // Cancel any previous playback or in-flight fetch immediately
     this.stopSpeaking();
@@ -173,8 +380,8 @@ class SpeechService {
     const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
-    // When UI requests word/character tracking, use /api/tts?timings=1 so text hops
-    // strictly in lockstep with real Edge TTS WordBoundary timestamps + audio.currentTime.
+    // When UI tracks boundaries OR on mobile where preloaded AudioContext backup keeps sound guaranteed,
+    // use /api/tts?timings=1 on desktop/mobile chat & interactive playback.
     if (onBoundary) {
       this.speakWithTimedBoundaries({
         text: cleanText,
@@ -186,15 +393,20 @@ class SpeechService {
         onBoundary,
         onEnd,
         onError,
+        onAudioBlocked,
         speechId: mySpeechId
       });
       return;
     }
 
-    // Standard fast MP3 streaming for standalone preview buttons
+    // Standalone preview / single phrase playback via shared mobile-unlocked <audio>
     const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
-    const audio = new Audio();
-    audio.preload = "auto";
+    const audio = this.getSharedAudio() || new Audio();
+    audio.onplay = null;
+    audio.ontimeupdate = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.playbackRate = 1.0;
     audio.src = ttsUrl;
     audio.volume = clampedVolume;
     this.currentAudio = audio;
@@ -204,16 +416,18 @@ class SpeechService {
       if (!hasStartedPlaying && this.isSpeaking && this.activeSpeechId === mySpeechId) {
         try {
           audio.pause();
-          audio.src = "";
-        } catch (e) {}
+        } catch {
+          // Ignore pause error
+        }
         this.currentAudio = null;
         this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       }
-    }, 2200);
+    }, 2400);
 
     audio.onplay = () => {
       if (this.activeSpeechId !== mySpeechId) return;
       hasStartedPlaying = true;
+      this.sharedAudioUnlocked = true;
       clearTimeout(delayGuardTimer);
       this.isSpeaking = true;
       if (onStart) onStart();
@@ -233,18 +447,42 @@ class SpeechService {
       this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
     };
 
+    const tryFallbackViaFetchAudioCtx = async () => {
+      try {
+        const res = await fetch(`${ttsUrl}&timings=1`);
+        if (!res.ok || this.activeSpeechId !== mySpeechId || !this.isSpeaking) {
+          throw new Error("TTS fallback fetch unavailable");
+        }
+        const payload = await res.json();
+        const bytes = this.decodeBase64Bytes(payload.audio);
+        await this.playViaAudioContext(bytes, {
+          text: cleanText,
+          boundaries: [],
+          playbackRate: payload.playbackRate || 1.0,
+          volume: clampedVolume,
+          onStart,
+          onEnd,
+          onAudioBlocked,
+          speechId: mySpeechId
+        });
+      } catch {
+        if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
+        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+      }
+    };
+
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise.catch(() => {
         clearTimeout(delayGuardTimer);
         if (this.activeSpeechId !== mySpeechId) return;
-        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+        tryFallbackViaFetchAudioCtx();
       });
     }
   }
 
   /**
-   * Fetch audio + exact WordBoundary metadata and drive highlight directly from audio.currentTime
+   * Fetch audio + exact WordBoundary metadata and play using unlocked shared <audio> or AudioContext backup
    */
   async speakWithTimedBoundaries({
     text,
@@ -256,6 +494,7 @@ class SpeechService {
     onBoundary,
     onEnd,
     onError,
+    onAudioBlocked,
     speechId
   }) {
     const controller = new AbortController();
@@ -273,16 +512,32 @@ class SpeechService {
       const payload = await res.json();
       if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
 
-      const objectUrl = this.decodeBase64AudioUrl(payload.audio);
+      // Give iOS Safari audio hardware up to 180ms after SpeechRecognition stops
+      // so audio plays loudly out of the speaker rather than muted/earpiece.
+      const elapsedSinceMic = Date.now() - (this.lastMicStopAt || 0);
+      if (elapsedSinceMic < 180) {
+        await new Promise(r => setTimeout(r, 180 - elapsedSinceMic));
+        if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+      }
+
+      const bytes = this.decodeBase64Bytes(payload.audio);
+      const blob = new Blob([bytes], { type: "audio/mpeg" });
+      const objectUrl = URL.createObjectURL(blob);
       this.activeObjectUrl = objectUrl;
 
-      const audio = new Audio(objectUrl);
+      const boundaries = Array.isArray(payload.boundaries) ? payload.boundaries : [];
+      const audio = this.getSharedAudio() || new Audio();
+      audio.onplay = null;
+      audio.ontimeupdate = null;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.src = objectUrl;
       audio.volume = volume;
       audio.playbackRate = payload.playbackRate || 1.0;
       this.currentAudio = audio;
 
-      const boundaries = Array.isArray(payload.boundaries) ? payload.boundaries : [];
       let lastCueSig = "";
+      let startedViaHtmlAudio = false;
 
       const emitCurrentCue = () => {
         if (!this.isSpeaking || this.activeSpeechId !== speechId) return;
@@ -307,8 +562,44 @@ class SpeechService {
         this.syncRafId = requestAnimationFrame(tick);
       };
 
+      const switchToWebAudioBuffer = async () => {
+        if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+        audio.onplay = null;
+        audio.ontimeupdate = null;
+        audio.onended = null;
+        audio.onerror = null;
+        try {
+          audio.pause();
+        } catch {
+          // Ignore pause errors
+        }
+        this.currentAudio = null;
+        if (this.activeObjectUrl === objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          this.activeObjectUrl = null;
+        }
+        try {
+          await this.playViaAudioContext(bytes, {
+            text,
+            boundaries,
+            playbackRate: payload.playbackRate || 1.0,
+            volume,
+            onStart,
+            onBoundary,
+            onEnd,
+            onAudioBlocked,
+            speechId
+          });
+        } catch {
+          if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+          this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId });
+        }
+      };
+
       audio.onplay = () => {
         if (this.activeSpeechId !== speechId) return;
+        startedViaHtmlAudio = true;
+        this.sharedAudioUnlocked = true;
         this.isSpeaking = true;
         if (onStart) onStart();
         startSyncLoop();
@@ -333,16 +624,16 @@ class SpeechService {
       };
 
       audio.onerror = () => {
-        if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
-        if (this.activeObjectUrl === objectUrl) {
-          URL.revokeObjectURL(objectUrl);
-          this.activeObjectUrl = null;
-        }
-        if (this.activeSpeechId !== speechId) return;
-        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId });
+        if (startedViaHtmlAudio || this.activeSpeechId !== speechId) return;
+        switchToWebAudioBuffer();
       };
 
-      await audio.play();
+      try {
+        await audio.play();
+      } catch (playErr) {
+        console.warn("Shared <audio> blocked or interrupted on mobile, trying unlocked AudioContext:", playErr?.name || playErr);
+        await switchToWebAudioBuffer();
+      }
     } catch (err) {
       clearTimeout(timeoutId);
       if (this.activeAbortController === controller) {
@@ -356,7 +647,7 @@ class SpeechService {
 
   /**
    * Mobile-optimized sample audio playback for Pronunciation Assessment
-   * Solves the issue where some phones could play and some couldn't!
+   * Shares unlocked <audio> + AudioContext pipeline so ALL mobile phones play reliably!
    */
   playSample({ text, rate = 1.0, voiceProfile = null, onStart = null, onEnd = null, onError = null }) {
     if (!text || !text.trim()) {
@@ -364,88 +655,112 @@ class SpeechService {
       return;
     }
 
+    this.unlockAudio();
     this.stopSpeaking();
+    const mySpeechId = ++this.activeSpeechId;
     this.isSpeaking = true;
 
-    // 1. Unlock Web Speech synth for iOS Safari / Android
-    if (this.synth) {
-      try {
-        if (this.synth.paused) this.synth.resume();
-      } catch (e) {}
-    }
-
-    // 2. Prepare or reuse mobile-compliant audio element
-    let audio = document.getElementById("chinese_ai_mobile_audio");
-    if (!audio) {
-      audio = document.createElement("audio");
-      audio.id = "chinese_ai_mobile_audio";
-      audio.setAttribute("playsinline", "true");
-      audio.setAttribute("webkit-playsinline", "true");
-      audio.style.display = "none";
-      document.body.appendChild(audio);
-    }
+    const cleanText = text.trim();
+    const audio = this.getSharedAudio() || new Audio();
+    audio.onplay = null;
+    audio.ontimeupdate = null;
+    audio.onended = null;
+    audio.onerror = null;
 
     const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
-    const primaryUrl = `/api/tts?text=${encodeURIComponent(text.trim())}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
-    const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text.trim())}`;
+    const primaryUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
 
     let started = false;
     let fallbackTried = false;
 
     const cleanup = () => {
+      if (this.activeSpeechId !== mySpeechId) return;
       this.isSpeaking = false;
       this.currentAudio = null;
       if (onEnd) onEnd();
     };
 
+    const triggerWebSpeechFallback = () => {
+      if (!this.isSpeaking || this.activeSpeechId !== mySpeechId) return;
+      this.speakFallbackWebSpeech({
+        text: cleanText,
+        voiceProfile: voiceProfile || { gender: "female" },
+        rate,
+        onStart,
+        onEnd: cleanup,
+        onError: (err) => {
+          if (onError) onError(err);
+          else cleanup();
+        },
+        speechId: mySpeechId
+      });
+    };
+
+    const trySampleViaAudioCtx = async () => {
+      try {
+        const res = await fetch(`${primaryUrl}&timings=1`);
+        if (!res.ok || this.activeSpeechId !== mySpeechId || !this.isSpeaking) throw new Error("Sample TTS failed");
+        const payload = await res.json();
+        const bytes = this.decodeBase64Bytes(payload.audio);
+        await this.playViaAudioContext(bytes, {
+          text: cleanText,
+          boundaries: [],
+          playbackRate: payload.playbackRate || 1.0,
+          volume: 1.0,
+          onStart,
+          onEnd: cleanup,
+          speechId: mySpeechId
+        });
+      } catch {
+        triggerWebSpeechFallback();
+      }
+    };
+
     audio.onplay = () => {
+      if (this.activeSpeechId !== mySpeechId) return;
       started = true;
+      clearTimeout(guardTimer);
+      this.sharedAudioUnlocked = true;
       this.isSpeaking = true;
       if (onStart) onStart();
     };
 
     audio.onended = () => {
+      clearTimeout(guardTimer);
       cleanup();
     };
 
-    const triggerWebSpeechFallback = () => {
-      if (!this.isSpeaking) return;
-      this.speakFallbackWebSpeech({
-        text,
-        voiceProfile: voiceProfile || { gender: "female" },
-        rate,
-        onEnd: cleanup,
-        onError: cleanup
-      });
-    };
-
     audio.onerror = () => {
+      clearTimeout(guardTimer);
+      if (this.activeSpeechId !== mySpeechId) return;
       if (!fallbackTried) {
         fallbackTried = true;
         audio.src = fallbackGoogleUrl;
-        audio.play().catch(triggerWebSpeechFallback);
+        audio.play().catch(trySampleViaAudioCtx);
       } else {
-        triggerWebSpeechFallback();
+        trySampleViaAudioCtx();
       }
     };
 
-    // 800ms safety guard
+    // Guard for stalled network streams
     const guardTimer = setTimeout(() => {
-      if (!started && this.isSpeaking) {
-        triggerWebSpeechFallback();
+      if (!started && this.isSpeaking && this.activeSpeechId === mySpeechId) {
+        trySampleViaAudioCtx();
       }
-    }, 800);
+    }, 1800);
 
     audio.src = primaryUrl;
-    audio.playbackRate = Math.max(0.5, Math.min(2.0, rate));
+    audio.volume = 1.0;
+    audio.playbackRate = 1.0;
     this.currentAudio = audio;
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise.catch(err => {
         clearTimeout(guardTimer);
-        console.warn("Mobile HTML5 Audio blocked, switching to Web Speech API:", err);
-        triggerWebSpeechFallback();
+        console.warn("Mobile <audio> blocked on sample, using AudioContext:", err?.name || err);
+        trySampleViaAudioCtx();
       });
     }
   }
@@ -662,20 +977,35 @@ class SpeechService {
     if (this.activeAbortController) {
       try {
         this.activeAbortController.abort();
-      } catch (e) {}
+      } catch {
+        // Ignore abort errors
+      }
       this.activeAbortController = null;
     }
     if (this.syncRafId) {
       cancelAnimationFrame(this.syncRafId);
       this.syncRafId = null;
     }
+    if (this.currentSourceNode) {
+      try {
+        this.currentSourceNode.onended = null;
+        this.currentSourceNode.stop();
+        this.currentSourceNode.disconnect();
+      } catch {
+        // Ignore if already stopped
+      }
+      this.currentSourceNode = null;
+    }
     if (this.currentAudio) {
       this.currentAudio.onplay = null;
       this.currentAudio.ontimeupdate = null;
       this.currentAudio.onended = null;
       this.currentAudio.onerror = null;
-      this.currentAudio.pause();
-      this.currentAudio.src = "";
+      try {
+        this.currentAudio.pause();
+      } catch {
+        // Ignore pause errors
+      }
       this.currentAudio = null;
     }
     if (this.activeObjectUrl) {
@@ -761,11 +1091,13 @@ class SpeechService {
 
     this.recognition.onerror = event => {
       this.isListening = false;
+      this.lastMicStopAt = Date.now();
       if (onError) onError(event);
     };
 
     this.recognition.onend = () => {
       this.isListening = false;
+      this.lastMicStopAt = Date.now();
       if (onEnd) onEnd();
     };
 
@@ -780,10 +1112,11 @@ class SpeechService {
     if (this.recognition && this.isListening) {
       try {
         this.recognition.stop();
-      } catch (e) {
+      } catch {
         // ignore
       }
       this.isListening = false;
+      this.lastMicStopAt = Date.now();
     }
   }
 }

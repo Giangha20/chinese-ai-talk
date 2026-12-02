@@ -1,13 +1,14 @@
 // Settings View Component
 // Voice settings, Subtitle settings, Learning settings, Theme toggle, API Key configuration, Account data
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   Settings, Volume2, Type, Sliders, Moon, Sun, 
-  Key, Shield, User, Trash2, Download, Check, 
-  Play, Sparkles, AlertCircle, Eye, EyeOff 
+  Key, Shield, User, Trash2, Check, 
+  Eye, EyeOff, UserPlus 
 } from "lucide-react";
 import { speechService } from "../../services/speechService.js";
+import { progressService } from "../../services/progressService.js";
 
 export default function SettingsView({
   settings,
@@ -18,9 +19,47 @@ export default function SettingsView({
   themeMode,
   onToggleTheme
 }) {
+  const [userNameInput, setUserNameInput] = useState(
+    settings?.userName && settings.userName !== "Học Viên" ? settings.userName : ""
+  );
+  const [nameSavedBanner, setNameSavedBanner] = useState("");
+  const [savedProfiles, setSavedProfiles] = useState(() => progressService.getSavedLearners());
   const [apiKeyInput, setApiKeyInput] = useState(settings?.apiKey || "");
   const [showApiKey, setShowApiKey] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    setUserNameInput(settings?.userName && settings.userName !== "Học Viên" ? settings.userName : "");
+    setSavedProfiles(progressService.getSavedLearners());
+  }, [settings?.userName]);
+
+  const handleSaveLearnerName = (e) => {
+    e.preventDefault();
+    const cleaned = userNameInput.trim() || "Học Viên";
+    onUpdateSettings({
+      ...settings,
+      userName: cleaned
+    });
+    setSavedProfiles(progressService.getSavedLearners());
+    setNameSavedBanner(`Đã lưu tên người học: ${cleaned}`);
+    setTimeout(() => setNameSavedBanner(""), 2500);
+  };
+
+  const handleSwitchProfile = (profile) => {
+    const matchedVoice = allVoices.find(v => v.id === profile.voiceId);
+    if (matchedVoice && onSelectVoice) {
+      onSelectVoice(matchedVoice);
+    }
+    onUpdateSettings({
+      ...settings,
+      userName: profile.userName,
+      hskLevel: profile.hskLevel || settings?.hskLevel || "HSK 2",
+      voiceId: profile.voiceId || settings?.voiceId
+    });
+    setUserNameInput(profile.userName);
+    setNameSavedBanner(`Đã chuyển sang hồ sơ: ${profile.userName}`);
+    setTimeout(() => setNameSavedBanner(""), 2500);
+  };
 
   const handleSaveApi = (e) => {
     e.preventDefault();
@@ -33,6 +72,7 @@ export default function SettingsView({
   };
 
   const handlePreviewVoice = (voice) => {
+    speechService.unlockAudio();
     speechService.speak({
       text: voice.previewText,
       voiceProfile: voice,
@@ -41,9 +81,10 @@ export default function SettingsView({
   };
 
   const handleClearHistory = () => {
-    if (window.confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử trò chuyện và điểm số không?")) {
+    if (window.confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử trò chuyện và điểm số của hồ sơ hiện tại không?")) {
       localStorage.removeItem("chinese_ai_favorites");
       localStorage.removeItem("chinese_ai_history");
+      progressService.clearCurrentLearnerProgress();
       alert("Đã xóa dữ liệu thành công!");
     }
   };
@@ -60,8 +101,79 @@ export default function SettingsView({
           Cài Đặt Hệ Thống & Trải Nghiệm Học Tập
         </h2>
         <p className="text-xs md:text-sm text-slate-400 mt-1">
-          Tùy chỉnh giọng đọc AI, kích thước và định dạng phụ đề song ngữ, trình độ HSK và khóa API.
+          Đặt tên người học riêng, tùy chỉnh giọng đọc AI, phụ đề song ngữ, trình độ HSK và khóa API.
         </p>
+      </div>
+
+      {/* 0. Learner Profile & Custom Name */}
+      <div className="glass-panel rounded-3xl p-5 md:p-6 shadow-xl space-y-4 border border-purple-500/25">
+        <div className="flex items-center justify-between pb-2 border-b border-white/10">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <User className="w-5 h-5 text-blue-400" />
+            Hồ Sơ Người Học & Tên Cá Nhân
+          </h3>
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-semibold">
+            Đang học: {settings?.userName || "Học Viên"}
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed">
+          Mỗi người học có thể đặt một tên riêng để AI chào hỏi cá nhân hóa và lưu tiến độ, chuỗi ngày học tách biệt ngay trên thiết bị.
+        </p>
+
+        <form onSubmit={handleSaveLearnerName} className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            maxLength={32}
+            value={userNameInput}
+            onChange={(e) => setUserNameInput(e.target.value)}
+            placeholder="Nhập tên của bạn (VD: Giang, Minh Anh, Tiểu Lan...)"
+            aria-label="Tên người học"
+            className="flex-1 px-4 py-2.5 rounded-xl glass-panel text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+          />
+          <button
+            type="submit"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-95 text-white text-xs sm:text-sm font-bold shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <Check className="w-4 h-4" />
+            Lưu tên người học
+          </button>
+        </form>
+
+        {nameSavedBanner && (
+          <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5">
+            <Check className="w-4 h-4" /> {nameSavedBanner}
+          </div>
+        )}
+
+        {savedProfiles.length > 0 && (
+          <div className="pt-2 border-t border-white/5">
+            <div className="text-[11px] font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
+              <UserPlus className="w-3.5 h-3.5 text-purple-400" />
+              Chuyển nhanh hồ sơ người học đã lưu:
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {savedProfiles.map((profile) => {
+                const isActive = (settings?.userName || "").toLowerCase() === profile.userName.toLowerCase();
+                return (
+                  <button
+                    key={profile.userName}
+                    type="button"
+                    onClick={() => handleSwitchProfile(profile)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5 border ${
+                      isActive
+                        ? "bg-purple-600 text-white border-purple-400 shadow-md shadow-purple-500/30"
+                        : "glass-pill border-white/10 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <span>{profile.userName}</span>
+                    <span className="text-[10px] opacity-80">({profile.hskLevel || "HSK 2"})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 1. Voice Settings */}
