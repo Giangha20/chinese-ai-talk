@@ -358,7 +358,10 @@ export default function VoiceChatRoom({
   const latestAiMessage = [...messages].reverse().find(m => m.role === "assistant");
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto px-2 sm:px-4 py-2 pb-28 lg:pb-4">
+    <div
+      className="flex flex-col h-full min-h-0 max-w-4xl mx-auto px-2 sm:px-4 pt-2 lg:pb-4"
+      style={{ paddingBottom: isMobile ? "calc(5.25rem + env(safe-area-inset-bottom, 0px))" : undefined }}
+    >
       {/* Top Header Controls: Persona Pill, HSK Level, Voice Switcher & Speed */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pb-2 mb-1.5 border-b border-white/10 shrink-0">
         {/* Persona Selector Pill */}
@@ -546,8 +549,7 @@ export default function VoiceChatRoom({
       {/* Subtitles & Conversation Scroll Area */}
       <div 
         ref={chatScrollRef}
-        className="flex-1 overflow-y-auto space-y-2.5 px-1 py-1 scroll-smooth"
-        style={{ maxHeight: isMobile ? "calc(100dvh - 485px)" : "44vh" }}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-2.5 px-1 py-1 scroll-smooth"
       >
         {currentInterim && (
           <div className="glass-panel rounded-2xl p-3 border border-blue-500/40 text-blue-200 text-xs sm:text-sm animate-pulse flex items-center gap-2">

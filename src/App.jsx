@@ -63,14 +63,17 @@ export default function App() {
     progressService.setLearner(settings?.userName || "Học Viên");
   }, [settings?.userName]);
 
-  // Sync theme with body class
+  // Sync theme with body class and mobile browser status bar color
   useEffect(() => {
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMode === "light") {
       document.documentElement.classList.add("light");
       document.documentElement.classList.remove("dark");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#ffffff");
     } else {
       document.documentElement.classList.remove("light");
       document.documentElement.classList.add("dark");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#0d0e17");
     }
   }, [themeMode]);
 
@@ -131,31 +134,38 @@ export default function App() {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col transition-colors duration-300 ${
+    <div className={`h-[100dvh] flex flex-col overflow-hidden transition-colors duration-300 ${
       themeMode === "light" ? "bg-slate-50 text-slate-900" : "bg-[#09090d] text-slate-100"
     }`}>
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      {/* Fixed Opaque Top Navigation Bar (Safe-area aware for iPhone notch / Dynamic Island) */}
+      <header
+        className={`shrink-0 relative z-40 border-b px-3 sm:px-4 pb-2.5 sm:pb-3 flex items-center justify-between gap-2 ${
+          themeMode === "light"
+            ? "bg-white border-slate-200 shadow-sm"
+            : "bg-[#0d0e17] border-white/10 shadow-lg shadow-black/40"
+        }`}
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.6rem)" }}
+      >
+        <div className="flex items-center min-w-0">
           <button 
             onClick={() => setActiveTab("home")}
-            className="flex items-center gap-2.5 active:scale-95 transition-transform"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 active:scale-95 transition-transform"
           >
             <img 
               src="/app-icon.webp?v=2" 
               alt="Chinese AI Talk Robot" 
-              className="w-10 h-10 rounded-2xl shadow-lg shadow-purple-500/30 object-cover border border-purple-500/30"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl shadow-lg shadow-purple-500/30 object-cover border border-purple-500/30 shrink-0"
             />
-            <div className="text-left">
-              <div className="font-extrabold text-sm md:text-base tracking-tight flex items-center gap-1.5">
-                <span className="bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
+            <div className="text-left min-w-0">
+              <div className="font-extrabold text-[13px] sm:text-base tracking-tight flex items-center gap-1.5">
+                <span className="bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent whitespace-nowrap">
                   CHINESE AI TALK
                 </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 hidden sm:inline">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 hidden md:inline whitespace-nowrap">
                   智能中文口语
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400">
+              <div className="hidden sm:block text-[10px] text-slate-400 truncate">
                 Giáo Viên Tiếng Trung Cá Nhân AI 24/7
               </div>
             </div>
@@ -193,11 +203,11 @@ export default function App() {
         </nav>
 
         {/* Header Right Controls */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {/* Quick Settings Button */}
           <button
             onClick={() => setActiveTab("settings")}
-            className={`p-2 rounded-xl glass-pill hover:bg-white/10 transition-colors ${
+            className={`p-1.5 sm:p-2 rounded-xl glass-pill hover:bg-white/10 transition-colors ${
               activeTab === "settings" ? "bg-purple-600 text-white" : "text-slate-300 hover:text-white"
             }`}
             title="Cài đặt hệ thống"
@@ -208,7 +218,7 @@ export default function App() {
           {/* Theme Quick Toggle */}
           <button
             onClick={() => handleToggleTheme(themeMode === "dark" ? "light" : "dark")}
-            className="p-2 rounded-xl glass-pill hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+            className="p-1.5 sm:p-2 rounded-xl glass-pill hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
             title={themeMode === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
           >
             {themeMode === "dark" ? (
@@ -221,7 +231,7 @@ export default function App() {
           {/* Active Learner Badge (click opens Settings to rename or switch user) */}
           <button
             onClick={() => setActiveTab("settings")}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold text-purple-300 border border-purple-500/20 max-w-[110px] sm:max-w-[150px]"
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full glass-pill hover:bg-white/10 text-[11px] sm:text-xs font-semibold text-purple-300 border border-purple-500/20 max-w-[78px] sm:max-w-[140px]"
             title="Đổi tên người học trong Cài Đặt"
           >
             <span className="truncate">{settings?.userName || "Học Viên"}</span>
@@ -230,7 +240,7 @@ export default function App() {
           {/* Current Persona Badge (quick click opens chat) */}
           <button
             onClick={() => setActiveTab("chat")}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold"
+            className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold"
           >
             <span className="text-base">{currentPersona.avatar}</span>
             <span className="hidden sm:inline text-slate-200">{currentPersona.name.split(" ")[0]}</span>
@@ -238,8 +248,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-x-hidden pb-24 lg:pb-8">
+      {/* Independent Scrollable Main Content Area (strictly bounded below fixed header) */}
+      <main
+        className={`flex-1 min-h-0 overflow-x-hidden ${
+          activeTab === "chat" ? "overflow-hidden" : "overflow-y-auto overscroll-y-contain"
+        }`}
+        style={{
+          paddingBottom: activeTab === "chat" ? undefined : "calc(5.75rem + env(safe-area-inset-bottom, 0px))"
+        }}
+      >
         {activeTab === "home" && (
           <DashboardView
             userName={settings?.userName || "Học Viên"}
@@ -312,7 +329,12 @@ export default function App() {
       </main>
 
       {/* Mobile & Tablet Bottom Navigation Bar (Dock) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 glass-panel border-t border-white/10 px-2 py-2 flex items-center justify-around shadow-2xl">
+      <div
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t px-2 pt-2 flex items-center justify-around shadow-2xl backdrop-blur-md ${
+          themeMode === "light" ? "bg-white/95 border-slate-200" : "bg-[#0d0e17]/95 border-white/10"
+        }`}
+        style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
+      >
         {[
           { id: "home", label: "Trang Chủ", icon: Home },
           { id: "scenarios", label: "Chủ Đề", icon: MessageSquare },
