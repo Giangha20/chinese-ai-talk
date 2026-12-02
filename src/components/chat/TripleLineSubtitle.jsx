@@ -6,13 +6,13 @@
 
 import React from "react";
 import { Volume2, Copy, Check, BookOpen } from "lucide-react";
-import { analyzeChineseSentence, convertToPinyin } from "../../services/pinyinService.js";
+import { analyzeChineseSentence } from "../../services/pinyinService.js";
 
 export default function TripleLineSubtitle({
   zh = "",
-  pinyin = "",
   vi = "",
   highlightCharIndex = -1,
+  highlightCue = null,
   showPinyin = true,
   showVietnamese = true,
   fontSize = "medium", // "small" | "medium" | "large"
@@ -29,17 +29,48 @@ export default function TripleLineSubtitle({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Preserve UTF-16 code unit spans matching server WordBoundary offsets,
+  // while grouping consecutive Latin/numeric characters (e.g. "Giang", "24") into single tokens.
   const tokens = React.useMemo(() => {
-    return analyzeChineseSentence(zh);
+    const rawTokens = analyzeChineseSentence(zh);
+    const grouped = [];
+    let cursor = 0;
+
+    for (const token of rawTokens) {
+      const ch = token.char || "";
+      const start = cursor;
+      const len = ch.length || 1;
+      cursor += len;
+
+      const isAsciiWordChar = !token.isHanzi && /[a-zA-Z0-9'-]/.test(ch);
+      const prev = grouped[grouped.length - 1];
+      if (isAsciiWordChar && prev && prev.isAsciiWord) {
+        prev.char += ch;
+        prev.pinyin += ch;
+        prev.end = start + len;
+      } else {
+        grouped.push({
+          ...token,
+          isAsciiWord: isAsciiWordChar,
+          start,
+          end: start + len
+        });
+      }
+    }
+    return grouped;
   }, [zh]);
 
-  // Guaranteed authentic Pinyin
-  const displayPinyin = React.useMemo(() => {
-    if (!pinyin || pinyin.includes("zì zì") || pinyin.includes("zì")) {
-      return convertToPinyin(zh);
-    }
-    return pinyin;
-  }, [zh, pinyin]);
+  // Normalize either numeric highlightCharIndex or rich { activeStart, activeEnd, spokenUntil } cue
+  const isSyncing = Boolean(highlightCue) || (typeof highlightCharIndex === "number" && highlightCharIndex >= 0);
+  const activeStart = highlightCue
+    ? highlightCue.activeStart
+    : (typeof highlightCharIndex === "number" && highlightCharIndex >= 0 ? highlightCharIndex : -1);
+  const activeEnd = highlightCue
+    ? highlightCue.activeEnd
+    : activeStart;
+  const spokenUntil = highlightCue
+    ? highlightCue.spokenUntil
+    : (typeof highlightCharIndex === "number" && highlightCharIndex >= 0 ? highlightCharIndex : -1);
 
   // Font size classes
   const hanziSizeClass = fontSize === "large" 
@@ -96,14 +127,20 @@ export default function TripleLineSubtitle({
         </div>
       </div>
 
-      {/* Line 1: Interactive Hanzi with synchronized highlighting */}
-      <div className={`font-semibold leading-relaxed flex flex-wrap gap-x-1 gap-y-1 items-center ${hanziSizeClass}`}>
+      {/* Line 1: Interactive Hanzi synced 1:1 with real audio playback */}
+      <div className={`font-semibold leading-relaxed flex flex-wrap gap-x-1 gap-y-1.5 items-center ${hanziSizeClass}`}>
         {tokens.map((token, idx) => {
-          const isHighlighted = highlightCharIndex >= 0 && idx === highlightCharIndex;
+          const isCurrent = isSyncing && activeStart >= 0 && token.start <= activeEnd && token.end > activeStart;
+          const isSpoken = !isSyncing || (spokenUntil >= 0 && token.start <= spokenUntil);
 
-          if (!token.isHanzi) {
+          if (!token.isHanzi && !/[a-zA-Z0-9]/.test(token.char)) {
             return (
-              <span key={idx} className="text-slate-400 select-none">
+              <span 
+                key={idx} 
+                className={`transition-colors duration-100 select-none ${
+                  isSpoken ? "text-slate-300" : "text-slate-500/60"
+                }`}
+              >
                 {token.char}
               </span>
             );
@@ -114,10 +151,12 @@ export default function TripleLineSubtitle({
               key={idx}
               onClick={() => onWordClick && onWordClick(token)}
               title={`Bấm để tra từ điển: ${token.char} [${token.pinyin}]`}
-              className={`cursor-pointer px-1 py-0.5 rounded transition-all duration-200 hover:bg-purple-500/30 hover:text-purple-200 active:scale-95 ${
-                isHighlighted 
-                  ? "bg-purple-500 text-white font-bold shadow-lg shadow-purple-500/50 scale-110" 
-                  : ""
+              className={`cursor-pointer px-1 py-0.5 rounded-md transition-[transform,background-color,color,box-shadow] duration-100 ${
+                isCurrent 
+                  ? "bg-gradient-to-br from-violet-500 to-indigo-600 text-white font-bold shadow-[0_0_16px_rgba(139,92,246,0.75)] scale-115 -translate-y-1 inline-block ring-2 ring-white/85 z-10" 
+                  : isSpoken
+                  ? "text-slate-100 font-semibold hover:bg-purple-500/30 hover:text-purple-200"
+                  : "text-slate-500/70 font-normal select-none"
               }`}
             >
               {token.char}
@@ -126,16 +165,53 @@ export default function TripleLineSubtitle({
         })}
       </div>
 
-      {/* Line 2: Authentic Pinyin with tone marks */}
-      {showPinyin && displayPinyin && (
-        <div className={`mt-2 font-mono text-purple-300/90 font-medium tracking-wide ${pinyinSizeClass}`}>
-          {displayPinyin}
+      {/* Line 2: Authentic Pinyin with syllable-level lockstep sync */}
+      {showPinyin && (
+        <div className={`mt-2.5 font-mono flex flex-wrap gap-x-1.5 gap-y-1 items-center ${pinyinSizeClass}`}>
+          {tokens.map((token, idx) => {
+            const isCurrent = isSyncing && activeStart >= 0 && token.start <= activeEnd && token.end > activeStart;
+            const isSpoken = !isSyncing || (spokenUntil >= 0 && token.start <= spokenUntil);
+
+            if (!token.isHanzi) {
+              return (
+                <span 
+                  key={idx} 
+                  className={`transition-colors duration-100 select-none ${
+                    isCurrent
+                      ? "text-white font-bold bg-purple-600 px-1 rounded"
+                      : isSpoken
+                      ? "text-slate-400"
+                      : "text-slate-500/50"
+                  }`}
+                >
+                  {token.char}
+                </span>
+              );
+            }
+
+            return (
+              <span
+                key={idx}
+                className={`transition-[transform,background-color,color] duration-100 rounded ${
+                  isCurrent
+                    ? "text-white font-bold scale-105 -translate-y-0.5 inline-block bg-purple-600 px-1.5 py-0.5 shadow-md shadow-purple-500/50"
+                    : isSpoken
+                    ? "text-purple-300 font-medium"
+                    : "text-purple-300/35 font-normal select-none"
+                }`}
+              >
+                {token.pinyin}
+              </span>
+            );
+          })}
         </div>
       )}
 
       {/* Line 3: Vietnamese translation */}
       {showVietnamese && vi && (
-        <div className="mt-2 text-sm md:text-base text-slate-300/90 italic leading-relaxed">
+        <div className={`mt-2 text-sm md:text-base italic leading-relaxed transition-colors duration-200 ${
+          isSyncing ? "text-slate-300/80" : "text-slate-200"
+        }`}>
           {vi}
         </div>
       )}

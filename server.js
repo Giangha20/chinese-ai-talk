@@ -2,6 +2,8 @@
 // Streams Microsoft Neural Voices (Edge TTS) + Google TTS Fallback + Static dist serving
 
 import http from "node:http";
+import { finished } from "node:stream/promises";
+import { speechBoundaries } from "./server/speechBoundaries.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +22,7 @@ const MIME_TYPES = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
@@ -50,17 +53,99 @@ const ttsMemoryCache = new Map();
 // Active Connection Pool for 12 Neural Voices (Reuses active WebSocket connections)
 const ttsPool = new Map();
 
-async function getOrCreateTts(voiceName) {
-  if (ttsPool.has(voiceName)) {
-    return ttsPool.get(voiceName);
+function getOrCreateTts(voiceName) {
+  if (!ttsPool.has(voiceName)) {
+    const tts = new MsEdgeTTS();
+    const ready = tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, {
+      wordBoundaryEnabled: true,
+      sentenceBoundaryEnabled: true
+    }).then(() => tts).catch(err => {
+      ttsPool.delete(voiceName);
+      throw err;
+    });
+    ttsPool.set(voiceName, ready);
   }
-  const tts = new MsEdgeTTS();
-  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  ttsPool.set(voiceName, tts);
-  return tts;
+  return ttsPool.get(voiceName);
 }
 
-const server = http.createServer(async (req, res) => {
+function sendRecording(res, recording, timed, voiceName, cacheStatus) {
+  const { audio, boundaries, playbackRate } = recording;
+  const body = timed ? Buffer.from(JSON.stringify({
+    audio: audio.toString("base64"), boundaries, playbackRate
+  })) : audio;
+  res.writeHead(200, {
+    "Content-Type": timed ? "application/json" : "audio/mpeg",
+    "Content-Length": body.length,
+    "Cache-Control": "private, max-age=86400",
+    "X-Voice-Used": voiceName,
+    "X-Cache": cacheStatus
+  });
+  res.end(body);
+}
+
+async function serveSpeech(url, res) {
+  const text = url.searchParams.get("text") || "你好";
+  const voiceKey = url.searchParams.get("voice") || "female_teacher";
+  const voiceName = NEURAL_VOICES[voiceKey] || voiceKey;
+  const rateNum = Number(url.searchParams.get("rate") || 1);
+  const rate = Number.isFinite(rateNum) ? Math.max(0.5, Math.min(2, rateNum)) : 1;
+  const percent = Math.round((rate - 1) * 100);
+  const timed = url.searchParams.get("timings") === "1";
+  const cacheKey = JSON.stringify([voiceName, percent, text]);
+  const cached = ttsMemoryCache.get(cacheKey);
+  if (cached) return sendRecording(res, cached, timed, voiceName, "HIT");
+
+  try {
+    const tts = await getOrCreateTts(voiceName);
+    const ssmlText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const { audioStream, metadataStream } = tts.toStream(ssmlText, {
+      rate: `${percent >= 0 ? "+" : ""}${percent}%`
+    });
+    const events = [];
+    // msedge-tts emits one JSON envelope per data event and closes metadata with the audio.
+    metadataStream?.on("data", chunk => {
+      try {
+        events.push(...JSON.parse(chunk.toString()).Metadata);
+      } catch {
+        // A missing cue can be skipped while still playing the recording.
+      }
+    });
+    const chunks = [];
+    audioStream.on("data", chunk => {
+      chunks.push(chunk);
+      if (!timed && !res.headersSent && !res.destroyed) {
+        res.writeHead(200, { "Content-Type": "audio/mpeg", "X-Voice-Used": voiceName, "X-Cache": "MISS" });
+      }
+    });
+    if (!timed) audioStream.pipe(res, { end: false });
+    await finished(audioStream, { cleanup: true });
+    if (!chunks.length) throw new Error("Empty TTS recording");
+    const recording = { audio: Buffer.concat(chunks), boundaries: speechBoundaries(text, events), playbackRate: 1 };
+    if (ttsMemoryCache.size >= 200) ttsMemoryCache.delete(ttsMemoryCache.keys().next().value);
+    ttsMemoryCache.set(cacheKey, recording);
+    if (res.destroyed) return;
+    if (timed) sendRecording(res, recording, true, voiceName, "MISS");
+    else res.end();
+  } catch (error) {
+    ttsPool.delete(voiceName);
+    if (res.destroyed) return;
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    console.warn("Edge TTS unavailable:", error.message);
+    const fallback = await fetch(
+      `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!fallback.ok) throw new Error("Google TTS unavailable");
+    const audio = Buffer.from(await fallback.arrayBuffer());
+    if (!res.destroyed) sendRecording(res, { audio, boundaries: [], playbackRate: rate }, timed, "Google-TTS-Fallback", "MISS");
+  }
+}
+
+export async function handleApiRequest(req, res, next) {
+  if (!req.url.startsWith("/api/")) return next();
   // Enable CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -84,87 +169,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Neural TTS Audio Streaming Endpoint: /api/tts?text=...&voice=...&rate=...
-  if (req.url.startsWith("/api/tts")) {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (url.pathname === "/api/tts") {
     try {
-      const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
-      const text = parsedUrl.searchParams.get("text") || "你好";
-      const voiceKey = parsedUrl.searchParams.get("voice") || "female_teacher";
-      const rateNum = parseFloat(parsedUrl.searchParams.get("rate") || "1.0");
-
-      const voiceName = NEURAL_VOICES[voiceKey] || voiceKey || "zh-CN-XiaoxiaoNeural";
-
-      // Calculate pitch & rate rate format, e.g. "+0%", "-20%", "+25%"
-      const ratePercent = Math.round((rateNum - 1.0) * 100);
-      const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
-
-      const cacheKey = `${voiceName}:${rateStr}:${text}`;
-      if (ttsMemoryCache.has(cacheKey)) {
-        const cached = ttsMemoryCache.get(cacheKey);
-        res.writeHead(200, {
-          "Content-Type": "audio/mpeg",
-          "Content-Length": cached.length,
-          "Cache-Control": "public, max-age=86400",
-          "X-Voice-Used": voiceName,
-          "X-Cache": "HIT"
-        });
-        res.end(cached);
-        return;
-      }
-
-      try {
-        let ttsInstance;
-        try {
-          ttsInstance = await getOrCreateTts(voiceName);
-        } catch {
-          ttsInstance = new MsEdgeTTS();
-          await ttsInstance.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-        }
-
-        const { audioStream } = ttsInstance.toStream(text, {
-          rate: rateStr
-        });
-
-        res.writeHead(200, {
-          "Content-Type": "audio/mpeg",
-          "Cache-Control": "public, max-age=86400",
-          "X-Voice-Used": voiceName,
-          "X-Cache": "MISS"
-        });
-
-        const chunks = [];
-        audioStream.on("data", (chunk) => {
-          chunks.push(chunk);
-        });
-
-        audioStream.on("end", () => {
-          if (chunks.length > 0) {
-            const fullBuffer = Buffer.concat(chunks);
-            if (ttsMemoryCache.size > 200) {
-              const firstKey = ttsMemoryCache.keys().next().value;
-              ttsMemoryCache.delete(firstKey);
-            }
-            ttsMemoryCache.set(cacheKey, fullBuffer);
-          }
-        });
-
-        audioStream.pipe(res);
-
-        audioStream.on("error", (err) => {
-          console.warn("TTS stream error, attempting fallback:", err.message);
-          fallbackGoogleTTS(text, res);
-        });
-        return;
-      } catch (edgeErr) {
-        console.warn("Edge TTS init error, falling back to Google TTS:", edgeErr.message);
-        fallbackGoogleTTS(text, res);
-        return;
-      }
+      await serveSpeech(url, res);
     } catch (err) {
-      res.writeHead(500, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: err.message }));
-      return;
+      if (!res.destroyed && !res.headersSent) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message }));
+      }
     }
+    return;
   }
 
   // Secure Server-side AI Chat Proxy
@@ -205,6 +220,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  res.writeHead(404, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error: "Unknown API endpoint" }));
+}
+
+function serveStatic(req, res) {
   // Static File Serving
   let reqPath = req.url.split("?")[0];
   if (reqPath === "/") reqPath = "/index.html";
@@ -230,50 +250,22 @@ const server = http.createServer(async (req, res) => {
       }
     });
   });
-});
-
-// Fallback Google Translate TTS
-async function fallbackGoogleTTS(text, res) {
-  try {
-    const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text)}`;
-    const gRes = await fetch(googleUrl);
-    if (!gRes.ok) throw new Error("Google TTS failed");
-    res.writeHead(200, {
-      "Content-Type": "audio/mpeg",
-      "Cache-Control": "public, max-age=86400",
-      "X-Voice-Used": "Google-TTS-Fallback"
-    });
-    const buffer = await gRes.arrayBuffer();
-    res.end(Buffer.from(buffer));
-  } catch (err) {
-    res.writeHead(500, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "TTS fallback failed: " + err.message }));
-  }
 }
 
-server.listen(PORT, () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 CHINESE AI TALK – 智能中文口语 Server running at:`);
-  console.log(`👉 http://localhost:${PORT}`);
-  console.log(`🎙️ Neural TTS Engine: Microsoft Edge Neural (12 Voices)`);
-  console.log(`=======================================================`);
-
-  // Pre-warm top neural voices connection pool for zero-delay response
+function warmVoices() {
+  // Pre-warm all 12 neural voices connection pool for zero-delay response
   setTimeout(async () => {
-    const warmupList = [
-      "zh-CN-YunxiNeural",
-      "zh-CN-XiaoxiaoNeural",
-      "zh-CN-YunjianNeural",
-      "zh-CN-XiaoyiNeural",
-      "zh-TW-HsiaoChenNeural"
-    ];
-    for (const v of warmupList) {
-      try {
-        await getOrCreateTts(v);
-      } catch (e) {
-        // silent
-      }
-    }
-    console.log("⚡ 12 Neural Voices Pool pre-warmed & active!");
+    await Promise.allSettled(
+      Object.values(NEURAL_VOICES).map(v => getOrCreateTts(v))
+    );
   }, 300);
-});
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  http.createServer((req, res) => {
+    handleApiRequest(req, res, () => serveStatic(req, res));
+  }).listen(PORT, () => {
+    console.log(`CHINESE AI TALK listening at http://localhost:${PORT}`);
+    warmVoices();
+  });
+}

@@ -22,6 +22,7 @@ import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
 export default function App() {
   const [activeTab, setActiveTab] = useState("home"); // home | chat | assessment | practice | scenarios | dictionary | settings
   const [currentPersona, setCurrentPersona] = useState(AI_PERSONAS[0]);
+  const [scenario, setScenario] = useState(null);
   const [currentVoice, setCurrentVoice] = useState(AI_VOICE_PROFILES[0]);
   const [assessmentTargetSentence, setAssessmentTargetSentence] = useState("你好，我想学习中文。");
   const [lookupWord, setLookupWord] = useState(null);
@@ -97,10 +98,17 @@ export default function App() {
 
   // Start scenario from library
   const handleStartScenario = (scenario) => {
+    setScenario(scenario);
     if (scenario.personaId) {
       const p = AI_PERSONAS.find(x => x.id === scenario.personaId);
       if (p) setCurrentPersona(p);
     }
+    setActiveTab("chat");
+  };
+
+  const handleSelectPersona = (persona) => {
+    setScenario(null);
+    setCurrentPersona(persona);
     setActiveTab("chat");
   };
 
@@ -216,9 +224,11 @@ export default function App() {
 
         {activeTab === "chat" && (
           <VoiceChatRoom
+            key={`${currentPersona.id}:${scenario?.id ?? ""}`}
+            scenario={scenario}
             currentPersona={currentPersona}
             allPersonas={AI_PERSONAS}
-            onSelectPersona={setCurrentPersona}
+            onSelectPersona={handleSelectPersona}
             currentVoice={currentVoice}
             allVoices={AI_VOICE_PROFILES}
             onSelectVoice={setCurrentVoice}
@@ -246,10 +256,7 @@ export default function App() {
         {activeTab === "scenarios" && (
           <PersonasScenariosView
             currentPersona={currentPersona}
-            onSelectPersona={(p) => {
-              setCurrentPersona(p);
-              setActiveTab("chat");
-            }}
+            onSelectPersona={handleSelectPersona}
             onStartScenario={handleStartScenario}
             currentHskLevel={settings?.hskLevel || "HSK 2"}
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}

@@ -15,6 +15,7 @@ import { convertToPinyin } from "../../services/pinyinService.js";
 import { progressService } from "../../services/progressService.js";
 
 export default function VoiceChatRoom({
+  scenario = null,
   currentPersona,
   allPersonas,
   onSelectPersona,
@@ -30,7 +31,7 @@ export default function VoiceChatRoom({
   const [orbState, setOrbState] = useState("idle"); // "idle" | "listening" | "thinking" | "speaking"
   const [messages, setMessages] = useState([]);
   const [currentInterim, setCurrentInterim] = useState("");
-  const [highlightCharIdx, setHighlightCharIdx] = useState(-1);
+  const [highlightCue, setHighlightCue] = useState(null);
   const [speechRate, setSpeechRate] = useState(1.0);
   const [inputText, setInputText] = useState("");
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
@@ -41,6 +42,7 @@ export default function VoiceChatRoom({
   const [isMobile, setIsMobile] = useState(false);
   const [voiceGenderFilter, setVoiceGenderFilter] = useState("all");
   const [isContinuousMode, setIsContinuousMode] = useState(true);
+  const [currentPlayingMsgId, setCurrentPlayingMsgId] = useState(null);
 
   const isContinuousActiveRef = useRef(false);
   const continuousTimerRef = useRef(null);
@@ -84,9 +86,11 @@ export default function VoiceChatRoom({
 
   // Auto-scroll on new message
   useEffect(() => {
-    if (chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-    }
+    requestAnimationFrame(() => {
+      if (chatScrollRef.current) {
+        chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+      }
+    });
   }, [messages, currentInterim, lastErrorCorrection]);
 
   // Start Continuous Voice Listening (Microphone)
@@ -127,13 +131,21 @@ export default function VoiceChatRoom({
       volume: (settings?.volume || 100) / 100,
       onStart: () => {
         setOrbState("speaking");
+        setHighlightCue({ activeStart: -1, activeEnd: -1, spokenUntil: -1 });
         if (callbacks.onStart) callbacks.onStart();
       },
-      onBoundary: (charIndex) => {
-        setHighlightCharIdx(charIndex);
+      onBoundary: (cue) => {
+        if (cue === null || cue === -1) {
+          setHighlightCue(null);
+        } else if (typeof cue === "number") {
+          setHighlightCue({ activeStart: cue, activeEnd: cue, spokenUntil: cue });
+        } else {
+          setHighlightCue(cue);
+        }
       },
       onEnd: () => {
-        setHighlightCharIdx(-1);
+        setHighlightCue(null);
+        setCurrentPlayingMsgId(null);
         if (callbacks.onEnd) {
           callbacks.onEnd();
         }
@@ -152,8 +164,21 @@ export default function VoiceChatRoom({
       },
       onError: () => {
         setOrbState("idle");
-        setHighlightCharIdx(-1);
+        setHighlightCue(null);
+        setCurrentPlayingMsgId(null);
         if (callbacks.onStart) callbacks.onStart();
+      }
+    });
+  };
+
+  // Shared replay helper for message cards & bottom bar button
+  const handleReplayMessage = (msg) => {
+    if (!msg) return;
+    setCurrentPlayingMsgId(msg.id);
+    playSpeech(msg.zh, {
+      onEnd: () => {
+        setCurrentPlayingMsgId(null);
+        setHighlightCue(null);
       }
     });
   };
@@ -165,6 +190,8 @@ export default function VoiceChatRoom({
     // 1. If AI is speaking -> Tap mic to immediately INTERRUPT AI and start speaking!
     if (orbState === "speaking") {
       speechService.stopSpeaking();
+      setHighlightCue(null);
+      setCurrentPlayingMsgId(null);
       isContinuousActiveRef.current = true;
       startContinuousListening();
       return;
@@ -250,14 +277,20 @@ export default function VoiceChatRoom({
         }
       };
 
-      // Safety timeout guard (500ms): in case browser audio autoplay blocks or lags
-      const safetyTimer = setTimeout(revealSubtitle, 500);
+      // Wait up to 2800ms before revealing text if browser audio fails unexpectedly;
+      // otherwise onStart reveals subtitle strictly at audio onset ms 0.
+      const safetyTimer = setTimeout(revealSubtitle, 2800);
 
-      // Play neural TTS with onStart synchronization hook
+      // Play neural TTS with onStart synchronization hook & tracking
+      setCurrentPlayingMsgId(aiMsg.id);
       playSpeech(response.zh, {
         onStart: () => {
           clearTimeout(safetyTimer);
           revealSubtitle();
+        },
+        onEnd: () => {
+          setCurrentPlayingMsgId(null);
+          setHighlightCue(null);
         }
       });
     } catch (err) {
@@ -275,6 +308,8 @@ export default function VoiceChatRoom({
   const handleNewChat = () => {
     speechService.stopSpeaking();
     speechService.stopListening();
+    setHighlightCue(null);
+    setCurrentPlayingMsgId(null);
     setOrbState("idle");
     setLastErrorCorrection(null);
     const greeting = currentPersona.greetings;
@@ -298,9 +333,9 @@ export default function VoiceChatRoom({
   const latestAiMessage = [...messages].reverse().find(m => m.role === "assistant");
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto px-2 sm:px-4 py-2 pb-16 sm:pb-4">
+    <div className="flex flex-col h-full max-w-4xl mx-auto px-2 sm:px-4 py-2 pb-28 lg:pb-4">
       {/* Top Header Controls: Persona Pill, HSK Level, Voice Switcher & Speed */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2 pb-2 mb-1.5 border-b border-white/10 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pb-2 mb-1.5 border-b border-white/10 shrink-0">
         {/* Persona Selector Pill */}
         <button
           onClick={() => setShowPersonaModal(true)}
@@ -445,11 +480,11 @@ export default function VoiceChatRoom({
       </div>
 
       {/* Main Center Area: Responsive 3D Orb & Live Status */}
-      <div className="flex flex-col items-center justify-center py-1 sm:py-2 select-none shrink-0">
+      <div className="flex flex-col items-center justify-center py-0.5 sm:py-2 select-none shrink-0">
         <AiOrb
           state={orbState}
           audioLevel={orbState === "listening" ? 0.6 : orbState === "speaking" ? 0.8 : 0}
-          size={isMobile ? 140 : 180}
+          size={isMobile ? 114 : 180}
           onClick={handleToggleMic}
         />
 
@@ -487,7 +522,7 @@ export default function VoiceChatRoom({
       <div 
         ref={chatScrollRef}
         className="flex-1 overflow-y-auto space-y-2.5 px-1 py-1 scroll-smooth"
-        style={{ maxHeight: isMobile ? "calc(100dvh - 470px)" : "44vh" }}
+        style={{ maxHeight: isMobile ? "calc(100dvh - 485px)" : "44vh" }}
       >
         {currentInterim && (
           <div className="glass-panel rounded-2xl p-3 border border-blue-500/40 text-blue-200 text-xs sm:text-sm animate-pulse flex items-center gap-2">
@@ -502,13 +537,17 @@ export default function VoiceChatRoom({
             zh={msg.zh}
             pinyin={msg.pinyin}
             vi={msg.vi}
-            highlightCharIndex={msg.id === latestAiMessage?.id ? highlightCharIdx : -1}
+            highlightCue={
+              msg.id === (currentPlayingMsgId || latestAiMessage?.id) && orbState === "speaking"
+                ? highlightCue
+                : null
+            }
             showPinyin={settings?.showPinyin ?? true}
             showVietnamese={settings?.showVietnamese ?? true}
             fontSize={settings?.fontSize || (isMobile ? "small" : "medium")}
             isUser={msg.role === "user"}
             onWordClick={onWordLookup}
-            onReplay={() => playSpeech(msg.zh)}
+            onReplay={() => handleReplayMessage(msg)}
           />
         ))}
 
@@ -569,7 +608,7 @@ export default function VoiceChatRoom({
       </div>
 
       {/* Unified Permanent Text & Voice Input Bar (Safe clearance above mobile dock) */}
-      <div className="pt-2 pb-2 mb-20 sm:mb-0 shrink-0">
+      <div className="pt-2 pb-2 mb-4 lg:mb-0 shrink-0">
         <form 
           onSubmit={handleSendText}
           className="flex items-center gap-2 p-1.5 rounded-2xl glass-panel border border-white/15 shadow-2xl focus-within:ring-2 focus-within:ring-purple-500 transition-all"
@@ -620,9 +659,7 @@ export default function VoiceChatRoom({
             {/* Replay Button */}
             <button
               type="button"
-              onClick={() => {
-                if (latestAiMessage) playSpeech(latestAiMessage.zh);
-              }}
+              onClick={() => handleReplayMessage(latestAiMessage)}
               disabled={!latestAiMessage}
               className="p-2.5 rounded-xl glass-pill hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 transition-all"
               title="Nghe lại câu vừa rồi"

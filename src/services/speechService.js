@@ -10,6 +10,11 @@ class SpeechService {
     this.recognition = null;
     this.isListening = false;
     this.highlightInterval = null;
+    this.highlightTimeout = null;
+    this.activeSpeechId = 0;
+    this.activeAbortController = null;
+    this.syncRafId = null;
+    this.activeObjectUrl = null;
 
     if (typeof window !== "undefined" && this.synth) {
       this.initVoices();
@@ -37,7 +42,101 @@ class SpeechService {
   }
 
   /**
-   * Speak Chinese text with distinct 12 Neural AI Voices (Fast streaming, low latency, no delay)
+   * Build fallback timeline aligned strictly to audio.duration when word boundaries are absent.
+   */
+  buildWeightedTimeline(text, duration) {
+    const segs = [];
+    let cursor = 0;
+    let totalWeight = 0;
+    for (const ch of text) {
+      const len = ch.length;
+      let weight = 1.0;
+      if (/[，,、]/.test(ch)) weight = 1.35;
+      else if (/[。？！.?!;；]/.test(ch)) weight = 1.85;
+      else if (/\s/.test(ch)) weight = 0.4;
+      segs.push({ charIndex: cursor, charLength: len, weight, startW: totalWeight });
+      totalWeight += weight;
+      cursor += len;
+    }
+    const safeDur = Number.isFinite(duration) && duration > 0 ? duration : Math.max(0.4, totalWeight * 0.22);
+    return segs.map(s => ({
+      start: (s.startW / Math.max(0.01, totalWeight)) * safeDur,
+      end: ((s.startW + s.weight) / Math.max(0.01, totalWeight)) * safeDur,
+      charIndex: s.charIndex,
+      charLength: s.charLength
+    }));
+  }
+
+  /**
+   * Compute active highlight range & spoken frontier from actual audio playback clock.
+   */
+  resolveCueAtTime(text, boundaries, duration, currentTime) {
+    const timeline = (boundaries && boundaries.length > 0)
+      ? boundaries
+      : this.buildWeightedTimeline(text, duration);
+
+    if (timeline.length === 0) {
+      return { activeStart: -1, activeEnd: -1, spokenUntil: -1 };
+    }
+
+    // Small 20ms lookahead compensates for display/render frame time so bounce lands on phoneme onset
+    const t = Math.max(0, currentTime + 0.02);
+
+    if (t < timeline[0].start) {
+      return { activeStart: -1, activeEnd: -1, spokenUntil: -1 };
+    }
+
+    for (let i = 0; i < timeline.length; i++) {
+      const b = timeline[i];
+      if (t >= b.start && t <= b.end) {
+        const seg = text.slice(b.charIndex, b.charIndex + b.charLength);
+        if (b.charLength > 1 && /^[a-zA-Z'-]+$/.test(seg)) {
+          return {
+            activeStart: b.charIndex,
+            activeEnd: b.charIndex + b.charLength - 1,
+            spokenUntil: b.charIndex + b.charLength - 1
+          };
+        }
+        const span = Math.max(0.02, b.end - b.start);
+        const frac = Math.min(0.999, Math.max(0, (t - b.start) / span));
+        const offset = Math.min(b.charLength - 1, Math.floor(frac * b.charLength));
+        const idx = b.charIndex + offset;
+        return { activeStart: idx, activeEnd: idx, spokenUntil: idx };
+      }
+
+      const next = timeline[i + 1];
+      if (next && t > b.end && t < next.start) {
+        return {
+          activeStart: -1,
+          activeEnd: -1,
+          spokenUntil: Math.max(b.charIndex + b.charLength - 1, next.charIndex - 1)
+        };
+      }
+    }
+
+    // Past final spoken boundary (trailing punctuation/silence)
+    return {
+      activeStart: -1,
+      activeEnd: -1,
+      spokenUntil: Math.max(0, text.length - 1)
+    };
+  }
+
+  /**
+   * Decode base64 MP3 payload into an object URL for instant clock-synced playback.
+   */
+  decodeBase64AudioUrl(base64Str) {
+    const binary = atob(base64Str);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: "audio/mpeg" });
+    return URL.createObjectURL(blob);
+  }
+
+  /**
+   * Speak Chinese text with distinct 12 Neural AI Voices & real WordBoundary clock synchronization
    */
   speak({
     text,
@@ -55,99 +154,203 @@ class SpeechService {
       return;
     }
 
-    // Stop any existing speech
+    const cleanText = text.trim();
+
+    // Cancel any previous playback or in-flight fetch immediately
     this.stopSpeaking();
+    const mySpeechId = ++this.activeSpeechId;
     this.isSpeaking = true;
 
-    // Check user preference
-    const ttsMode = typeof window !== "undefined" 
+    const ttsMode = typeof window !== "undefined"
       ? localStorage.getItem("chinese_ai_tts_mode") || "neural"
       : "neural";
 
-    // Only force device speech if user specifically set "device_speech"
-    if (ttsMode === "device_speech") {
-      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
+    if (ttsMode === "device_speech" || preferInstant) {
+      this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       return;
     }
 
-    // 12 Distinct Neural AI Voices via /api/tts (Pre-warmed connection pool in server.js)
     const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
-    const ttsUrl = `/api/tts?text=${encodeURIComponent(text.trim())}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
+    // When UI requests word/character tracking, use /api/tts?timings=1 so text hops
+    // strictly in lockstep with real Edge TTS WordBoundary timestamps + audio.currentTime.
+    if (onBoundary) {
+      this.speakWithTimedBoundaries({
+        text: cleanText,
+        voiceKey,
+        voiceProfile,
+        rate,
+        volume: clampedVolume,
+        onStart,
+        onBoundary,
+        onEnd,
+        onError,
+        speechId: mySpeechId
+      });
+      return;
+    }
+
+    // Standard fast MP3 streaming for standalone preview buttons
+    const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
     const audio = new Audio();
     audio.preload = "auto";
     audio.src = ttsUrl;
-    audio.volume = Math.max(0, Math.min(1.0, volume));
+    audio.volume = clampedVolume;
     this.currentAudio = audio;
 
     let hasStartedPlaying = false;
-
-    // Safety guard: If cloud TTS takes > 750ms, switch seamlessly to Instant Engine
     const delayGuardTimer = setTimeout(() => {
-      if (!hasStartedPlaying && this.isSpeaking) {
-        console.log("Neural TTS delay guard (>750ms), seamlessly falling back to Device Voice");
+      if (!hasStartedPlaying && this.isSpeaking && this.activeSpeechId === mySpeechId) {
         try {
           audio.pause();
           audio.src = "";
         } catch (e) {}
         this.currentAudio = null;
-        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
+        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       }
-    }, 750);
-
-    // Estimate character boundary highlight during streaming
-    const totalChars = Array.from(text.trim()).length;
-    let timerStarted = false;
+    }, 2200);
 
     audio.onplay = () => {
+      if (this.activeSpeechId !== mySpeechId) return;
       hasStartedPlaying = true;
       clearTimeout(delayGuardTimer);
       this.isSpeaking = true;
       if (onStart) onStart();
-      if (onBoundary && !timerStarted) {
-        timerStarted = true;
-        let charIndex = 0;
-        const estimatedCharDuration = (audio.duration && audio.duration > 0) 
-          ? (audio.duration * 1000) / totalChars 
-          : (220 / rate);
-
-        this.highlightInterval = setInterval(() => {
-          if (!this.isSpeaking) {
-            clearInterval(this.highlightInterval);
-            return;
-          }
-          if (charIndex < totalChars) {
-            onBoundary(charIndex);
-            charIndex++;
-          }
-        }, estimatedCharDuration);
-      }
     };
 
     audio.onended = () => {
       clearTimeout(delayGuardTimer);
+      if (this.activeSpeechId !== mySpeechId) return;
       this.isSpeaking = false;
       this.currentAudio = null;
-      if (this.highlightInterval) clearInterval(this.highlightInterval);
-      if (onBoundary) onBoundary(-1);
       if (onEnd) onEnd();
     };
 
-    audio.onerror = (err) => {
+    audio.onerror = () => {
       clearTimeout(delayGuardTimer);
-      console.warn("Neural TTS error, falling back to Web Speech API:", err);
-      if (this.highlightInterval) clearInterval(this.highlightInterval);
-      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
+      if (this.activeSpeechId !== mySpeechId) return;
+      this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
     };
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
-      playPromise.catch(playErr => {
+      playPromise.catch(() => {
         clearTimeout(delayGuardTimer);
-        console.warn("Audio autoplay blocked, falling back to Web Speech API:", playErr);
-        if (this.highlightInterval) clearInterval(this.highlightInterval);
-        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError });
+        if (this.activeSpeechId !== mySpeechId) return;
+        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       });
+    }
+  }
+
+  /**
+   * Fetch audio + exact WordBoundary metadata and drive highlight directly from audio.currentTime
+   */
+  async speakWithTimedBoundaries({
+    text,
+    voiceKey,
+    voiceProfile,
+    rate,
+    volume,
+    onStart,
+    onBoundary,
+    onEnd,
+    onError,
+    speechId
+  }) {
+    const controller = new AbortController();
+    this.activeAbortController = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 3800);
+
+    try {
+      const url = `/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}&timings=1`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeoutId);
+
+      if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+      if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+
+      const payload = await res.json();
+      if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+
+      const objectUrl = this.decodeBase64AudioUrl(payload.audio);
+      this.activeObjectUrl = objectUrl;
+
+      const audio = new Audio(objectUrl);
+      audio.volume = volume;
+      audio.playbackRate = payload.playbackRate || 1.0;
+      this.currentAudio = audio;
+
+      const boundaries = Array.isArray(payload.boundaries) ? payload.boundaries : [];
+      let lastCueSig = "";
+
+      const emitCurrentCue = () => {
+        if (!this.isSpeaking || this.activeSpeechId !== speechId) return;
+        const cue = this.resolveCueAtTime(text, boundaries, audio.duration, audio.currentTime);
+        const sig = `${cue.activeStart}:${cue.activeEnd}:${cue.spokenUntil}`;
+        if (sig !== lastCueSig) {
+          lastCueSig = sig;
+          if (onBoundary) onBoundary(cue);
+        }
+      };
+
+      const startSyncLoop = () => {
+        if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+        const tick = () => {
+          if (!this.isSpeaking || this.activeSpeechId !== speechId || audio.paused || audio.ended) {
+            return;
+          }
+          emitCurrentCue();
+          this.syncRafId = requestAnimationFrame(tick);
+        };
+        emitCurrentCue();
+        this.syncRafId = requestAnimationFrame(tick);
+      };
+
+      audio.onplay = () => {
+        if (this.activeSpeechId !== speechId) return;
+        this.isSpeaking = true;
+        if (onStart) onStart();
+        startSyncLoop();
+      };
+
+      audio.ontimeupdate = () => {
+        emitCurrentCue();
+      };
+
+      audio.onended = () => {
+        if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+        this.syncRafId = null;
+        if (this.activeObjectUrl === objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          this.activeObjectUrl = null;
+        }
+        if (this.activeSpeechId !== speechId) return;
+        this.isSpeaking = false;
+        this.currentAudio = null;
+        if (onBoundary) onBoundary(null);
+        if (onEnd) onEnd();
+      };
+
+      audio.onerror = () => {
+        if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+        if (this.activeObjectUrl === objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          this.activeObjectUrl = null;
+        }
+        if (this.activeSpeechId !== speechId) return;
+        this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId });
+      };
+
+      await audio.play();
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (this.activeAbortController === controller) {
+        this.activeAbortController = null;
+      }
+      if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+      console.warn("Timed Neural TTS fallback to Web Speech API:", err?.message || err);
+      this.speakFallbackWebSpeech({ text, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId });
     }
   }
 
@@ -258,8 +461,10 @@ class SpeechService {
     onStart = null,
     onBoundary = null,
     onEnd = null,
-    onError = null
+    onError = null,
+    speechId = null
   }) {
+    const activeId = speechId ?? this.activeSpeechId;
     if (!this.synth) {
       this.isSpeaking = false;
       if (onEnd) onEnd();
@@ -361,29 +566,88 @@ class SpeechService {
       }
     }
 
+    let sawNativeBoundary = false;
+    let fallbackTimeline = null;
+    let startPerfMs = 0;
+
     utterance.onboundary = event => {
+      if (this.activeSpeechId !== activeId || !this.isSpeaking) return;
       if (onBoundary && event.charIndex !== undefined) {
-        onBoundary(event.charIndex);
+        sawNativeBoundary = true;
+        if (this.syncRafId) {
+          cancelAnimationFrame(this.syncRafId);
+          this.syncRafId = null;
+        }
+        const len = Math.max(1, event.charLength || 1);
+        onBoundary({
+          activeStart: event.charIndex,
+          activeEnd: event.charIndex + len - 1,
+          spokenUntil: event.charIndex + len - 1
+        });
       }
     };
 
     utterance.onstart = () => {
+      if (this.activeSpeechId !== activeId) return;
       this.isSpeaking = true;
+      startPerfMs = performance.now();
       if (onStart) onStart();
+
+      // Some Android/iOS browser voices don't emit onboundary; backstop cleanly
+      if (onBoundary) {
+        this.highlightTimeout = setTimeout(() => {
+          if (sawNativeBoundary || !this.isSpeaking || this.activeSpeechId !== activeId) return;
+          const totalDurSec = Math.max(0.5, (text.length * 0.22) / Math.max(0.5, targetRate));
+          fallbackTimeline = this.buildWeightedTimeline(text, totalDurSec);
+          let lastSig = "";
+          const tick = () => {
+            if (!this.isSpeaking || this.activeSpeechId !== activeId || sawNativeBoundary) return;
+            const elapsedSec = (performance.now() - startPerfMs) / 1000;
+            const cue = this.resolveCueAtTime(text, fallbackTimeline, totalDurSec, elapsedSec);
+            const sig = `${cue.activeStart}:${cue.activeEnd}:${cue.spokenUntil}`;
+            if (sig !== lastSig) {
+              lastSig = sig;
+              onBoundary(cue);
+            }
+            if (elapsedSec < totalDurSec) {
+              this.syncRafId = requestAnimationFrame(tick);
+            }
+          };
+          tick();
+        }, 320);
+      }
     };
 
     utterance.onend = () => {
+      if (this.highlightTimeout) {
+        clearTimeout(this.highlightTimeout);
+        this.highlightTimeout = null;
+      }
+      if (this.syncRafId) {
+        cancelAnimationFrame(this.syncRafId);
+        this.syncRafId = null;
+      }
+      if (this.activeSpeechId !== activeId) return;
       this.isSpeaking = false;
       this.currentUtterance = null;
-      if (onBoundary) onBoundary(-1);
+      if (onBoundary) onBoundary(null);
       if (onEnd) onEnd();
     };
 
     utterance.onerror = (err) => {
       console.warn("Speech synthesis error:", err);
+      if (this.highlightTimeout) {
+        clearTimeout(this.highlightTimeout);
+        this.highlightTimeout = null;
+      }
+      if (this.syncRafId) {
+        cancelAnimationFrame(this.syncRafId);
+        this.syncRafId = null;
+      }
+      if (this.activeSpeechId !== activeId) return;
       this.isSpeaking = false;
       this.currentUtterance = null;
-      if (onBoundary) onBoundary(-1);
+      if (onBoundary) onBoundary(null);
       if (onError) onError(err);
       else if (onEnd) onEnd();
     };
@@ -394,10 +658,33 @@ class SpeechService {
   }
 
   stopSpeaking() {
+    this.activeSpeechId++;
+    if (this.activeAbortController) {
+      try {
+        this.activeAbortController.abort();
+      } catch (e) {}
+      this.activeAbortController = null;
+    }
+    if (this.syncRafId) {
+      cancelAnimationFrame(this.syncRafId);
+      this.syncRafId = null;
+    }
     if (this.currentAudio) {
+      this.currentAudio.onplay = null;
+      this.currentAudio.ontimeupdate = null;
+      this.currentAudio.onended = null;
+      this.currentAudio.onerror = null;
       this.currentAudio.pause();
-      this.currentAudio.currentTime = 0;
+      this.currentAudio.src = "";
       this.currentAudio = null;
+    }
+    if (this.activeObjectUrl) {
+      URL.revokeObjectURL(this.activeObjectUrl);
+      this.activeObjectUrl = null;
+    }
+    if (this.highlightTimeout) {
+      clearTimeout(this.highlightTimeout);
+      this.highlightTimeout = null;
     }
     if (this.highlightInterval) {
       clearInterval(this.highlightInterval);
