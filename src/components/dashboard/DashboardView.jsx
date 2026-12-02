@@ -9,6 +9,7 @@ import {
   GraduationCap
 } from "lucide-react";
 import { progressService } from "../../services/progressService.js";
+import { DICTIONARY_STATS } from "../../data/dictionaryData.js";
 
 const HSK_LEVEL_DESCRIPTIONS = {
   "HSK 1": { vocab: "150 từ", desc: "Hiểu & sử dụng các câu chào hỏi, tự giới thiệu đơn giản." },
@@ -116,8 +117,8 @@ export default function DashboardView({
 
           <div className="p-3 rounded-2xl bg-black/20 border border-white/5">
             <div className="text-[11px] sm:text-xs text-slate-400 font-medium">Kho từ vựng HSK</div>
-            <div className="text-lg sm:text-2xl font-extrabold text-cyan-400 mt-0.5">5,000+ từ</div>
-            <div className="text-[10px] sm:text-[11px] text-slate-500">Phủ HSK 1 đến 6</div>
+            <div className="text-lg sm:text-2xl font-extrabold text-cyan-400 mt-0.5">{DICTIONARY_STATS.total.toLocaleString("vi-VN")} từ</div>
+            <div className="text-[10px] sm:text-[11px] text-slate-500">Chuẩn HSK 1 đến 6 ({DICTIONARY_STATS.sentences.toLocaleString("vi-VN")} câu)</div>
           </div>
         </div>
       </div>

@@ -1,8 +1,9 @@
 // Comprehensive Chinese-Vietnamese Master Dictionary
-// Covers HSK 1 to HSK 6, Polyphonic characters, Examples with audio & Dynamic Lookup
+// Covers HSK 1 to HSK 6 (~4,870+ words from tiengtrung), Bilingual Examples & Tone-Insensitive Lookup
 
 import { pinyin } from "pinyin-pro";
 import hskMaster from "./hskMasterData.json";
+import hskVocabData from "./hskVocabData.json";
 
 // Curated Core Dictionary Database with Rich Examples & Grammar Notes
 export const DICTIONARY_DATABASE = [
@@ -260,82 +261,213 @@ export const DICTIONARY_DATABASE = [
   }
 ];
 
-// Append HSK 5 and HSK 6 words from master data
-if (hskMaster?.hsk5Sample) {
-  hskMaster.hsk5Sample.forEach(item => {
-    DICTIONARY_DATABASE.push({
-      zh: item.word,
-      pinyin: item.pinyin,
-      hv: "",
-      vi: item.meaning,
-      type: "Từ vựng HSK 5",
-      level: "HSK 5",
-      definition: item.meaning,
-      examples: [
-        { zh: `在日常交流中，“${item.word}”的使用频率很高。`, py: `Zài rìcháng jiāoliú zhōng, “${item.word}” de shǐyòng pínlǜ hěn gāo.`, vi: `Trong giao tiếp hàng ngày, tần suất sử dụng của "${item.word}" rất cao.` }
-      ]
-    });
-  });
+function normalizeText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .trim();
 }
 
-if (hskMaster?.hsk6Sample) {
-  hskMaster.hsk6Sample.forEach(item => {
-    DICTIONARY_DATABASE.push({
-      zh: item.word || item.zh,
-      pinyin: item.pinyin || item.py || pinyin(item.word || item.zh),
-      hv: item.hv || "",
-      vi: item.meaning || item.vi || "Từ vựng HSK 6 cao cấp",
-      type: "Từ vựng HSK 6",
-      level: "HSK 6",
-      definition: item.meaning || item.vi,
+function normalizePinyinCompact(value) {
+  return normalizeText(value).replace(/\s+/g, "");
+}
+
+// Flatten 1,236 bilingual HSK 1-6 sentences once for fast on-demand example lookup
+const SENTENCE_POOL = [];
+if (hskMaster?.hskSentences) {
+  for (const key of ["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"]) {
+    const list = hskMaster.hskSentences[key];
+    if (Array.isArray(list)) {
+      for (const s of list) {
+        if (s?.zh) {
+          SENTENCE_POOL.push({
+            zh: s.zh,
+            py: s.pinyin || s.py || "",
+            vi: s.vi || ""
+          });
+        }
+      }
+    }
+  }
+}
+
+const exampleCache = new Map();
+
+/**
+ * Resolve real bilingual example sentences on demand (cached) for any dictionary entry.
+ */
+export function resolveExamplesForEntry(entry) {
+  if (!entry) return [];
+  if (Array.isArray(entry.examples) && entry.examples.length > 0) {
+    return entry.examples;
+  }
+  if (exampleCache.has(entry.zh)) {
+    return exampleCache.get(entry.zh);
+  }
+
+  const matched = [];
+  for (const s of SENTENCE_POOL) {
+    if (s.zh.includes(entry.zh)) {
+      matched.push(s);
+      if (matched.length >= 2) break;
+    }
+  }
+
+  const result =
+    matched.length > 0
+      ? matched
+      : [
+          {
+            zh: `在中文交流中，“${entry.zh}”是一个很实用的词汇。`,
+            py: `Zài zhōngwén jiāoliú zhōng, “${entry.zh}” shì yí gè hěn shíyòng de cíhuì.`,
+            vi: `Trong giao tiếp tiếng Trung, "${entry.zh}" (${entry.pinyin}) là một từ vựng rất hữu ích.`
+          }
+        ];
+
+  exampleCache.set(entry.zh, result);
+  return result;
+}
+
+function enrichEntry(entry) {
+  if (!entry) return null;
+  if (Array.isArray(entry.examples) && entry.examples.length > 0) return entry;
+  return { ...entry, examples: resolveExamplesForEntry(entry) };
+}
+
+// Index core entries first to preserve curated Hán-Việt & grammar notes
+const exactZhMap = new Map();
+const seenWordPy = new Set();
+
+function registerEntry(item) {
+  const normPy = normalizePinyinCompact(item.pinyin);
+  item._pyNorm = normalizeText(item.pinyin);
+  item._pyCompact = normPy;
+  item._viNorm = normalizeText(item.vi);
+  seenWordPy.add(`${item.zh}::${normPy}`);
+  if (!exactZhMap.has(item.zh)) {
+    exactZhMap.set(item.zh, item);
+  }
+}
+
+for (const coreItem of DICTIONARY_DATABASE) {
+  registerEntry(coreItem);
+}
+
+// Append full HSK 1 to HSK 6 vocabulary corpus imported from tiengtrung
+for (const level of ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6"]) {
+  const rows = hskVocabData?.[level];
+  if (!Array.isArray(rows)) continue;
+
+  for (const row of rows) {
+    const zh = String(row[0] || "").trim();
+    const py = String(row[1] || "").trim();
+    const vi = String(row[2] || "").trim();
+    if (!zh || !vi) continue;
+
+    const dedupeKey = `${zh}::${normalizePinyinCompact(py)}`;
+    if (seenWordPy.has(dedupeKey)) continue;
+
+    const entry = {
+      zh,
+      pinyin: py || pinyin(zh, { toneType: "symbol" }),
+      hv: "",
+      vi,
+      type: `Từ vựng ${level}`,
+      level,
+      definition: vi,
       examples: []
-    });
+    };
+    DICTIONARY_DATABASE.push(entry);
+    registerEntry(entry);
+  }
+}
+
+const byLevelCounts = { "HSK 1": 0, "HSK 2": 0, "HSK 3": 0, "HSK 4": 0, "HSK 5": 0, "HSK 6": 0 };
+for (const item of DICTIONARY_DATABASE) {
+  if (byLevelCounts[item.level] !== undefined) byLevelCounts[item.level]++;
+}
+
+export const DICTIONARY_STATS = {
+  total: DICTIONARY_DATABASE.length,
+  byLevel: byLevelCounts,
+  sentences: SENTENCE_POOL.length
+};
+
+/**
+ * Search and filter dictionary entries with tone-insensitive Pinyin & Vietnamese matching.
+ */
+export function searchDictionaryEntries(query = "", levelFilter = "all", favorites = []) {
+  const trimmed = String(query || "").trim();
+  const normQ = normalizeText(trimmed);
+  const compactQ = normQ.replace(/\s+/g, "");
+  const favSet = levelFilter === "favorites" ? new Set(favorites.map((f) => f.zh)) : null;
+
+  return DICTIONARY_DATABASE.filter((item) => {
+    if (favSet && !favSet.has(item.zh)) return false;
+    if (!favSet && levelFilter !== "all" && item.level !== levelFilter) return false;
+    if (!trimmed) return true;
+
+    return (
+      item.zh.includes(trimmed) ||
+      item._pyNorm.includes(normQ) ||
+      item._pyCompact.includes(compactQ) ||
+      item._viNorm.includes(normQ) ||
+      (item.hv && normalizeText(item.hv).includes(normQ))
+    );
   });
 }
 
 /**
  * Universal Dictionary Lookup Engine
- * Searches through static HSK 1-6 database, with dynamic pinyin-pro fallback for ANY Chinese string.
+ * Searches HSK 1-6 database (~4,870+ words) with tone-insensitive Pinyin/Vietnamese & pinyin-pro fallback.
  */
 export function lookupDictionary(query) {
   if (!query || typeof query !== "string") return null;
-  const q = query.trim().toLowerCase();
+  const trimmed = query.trim();
+  if (!trimmed) return null;
 
-  // 1. Exact Hanzi match
-  const exact = DICTIONARY_DATABASE.find(item => item.zh === query.trim());
-  if (exact) return exact;
+  // 1. O(1) Exact Hanzi match
+  const exact = exactZhMap.get(trimmed);
+  if (exact) return enrichEntry(exact);
 
-  // 2. Exact Pinyin or Vietnamese meaning match
-  const matchPyOrVi = DICTIONARY_DATABASE.find(item => 
-    item.pinyin.toLowerCase() === q || 
-    (item.vi && item.vi.toLowerCase() === q)
+  const normQ = normalizeText(trimmed);
+  const compactQ = normQ.replace(/\s+/g, "");
+
+  // 2. Exact tone-insensitive Pinyin or Vietnamese meaning match
+  const matchPyOrVi = DICTIONARY_DATABASE.find(
+    (item) => item._pyNorm === normQ || item._pyCompact === compactQ || item._viNorm === normQ
   );
-  if (matchPyOrVi) return matchPyOrVi;
+  if (matchPyOrVi) return enrichEntry(matchPyOrVi);
 
   // 3. Partial Hanzi inclusion
-  const partialHanzi = DICTIONARY_DATABASE.find(item => item.zh.includes(query.trim()));
-  if (partialHanzi) return partialHanzi;
+  const partialHanzi = DICTIONARY_DATABASE.find((item) => item.zh.includes(trimmed));
+  if (partialHanzi) return enrichEntry(partialHanzi);
 
-  // 4. Partial Vietnamese or Pinyin match
-  const partialOther = DICTIONARY_DATABASE.find(item => 
-    item.pinyin.toLowerCase().includes(q) || 
-    (item.vi && item.vi.toLowerCase().includes(q))
+  // 4. Partial Vietnamese or tone-insensitive Pinyin match
+  const partialOther = DICTIONARY_DATABASE.find(
+    (item) => item._pyNorm.includes(normQ) || item._pyCompact.includes(compactQ) || item._viNorm.includes(normQ)
   );
-  if (partialOther) return partialOther;
+  if (partialOther) return enrichEntry(partialOther);
 
   // 5. Dynamic Engine via pinyin-pro for ANY Hanzi character or phrase
-  if (/[\u4e00-\u9fa5]/.test(query.trim())) {
-    const py = pinyin(query.trim(), { toneType: "symbol" });
+  if (/[\u4e00-\u9fa5]/.test(trimmed)) {
+    const py = pinyin(trimmed, { toneType: "symbol" });
     return {
-      zh: query.trim(),
+      zh: trimmed,
       pinyin: py,
       hv: "",
       vi: "Từ vựng tiếng Trung",
       type: "Tra cứu mở rộng",
       level: "HSK Mở rộng",
-      definition: `Chữ Hán: "${query.trim()}" - Phiên âm: [${py}]`,
+      definition: `Chữ Hán: "${trimmed}" - Phiên âm: [${py}]`,
       examples: [
-        { zh: `请教一下，“${query.trim()}”这个词在中文里怎么使用？`, py: `Qǐngjiào yíxià, “${query.trim()}” zhè ge cí zài zhōngwén lǐ zěnme shǐyòng?`, vi: `Xin hỏi từ "${query.trim()}" này trong tiếng Trung sử dụng thế nào ạ?` }
+        {
+          zh: `请教一下，“${trimmed}”这个词在中文里怎么使用？`,
+          py: `Qǐngjiào yíxià, “${trimmed}” zhè ge cí zài zhōngwén lǐ zěnme shǐyòng?`,
+          vi: `Xin hỏi từ "${trimmed}" này trong tiếng Trung sử dụng thế nào ạ?`
+        }
       ]
     };
   }

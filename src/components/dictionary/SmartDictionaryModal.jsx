@@ -6,8 +6,16 @@ import {
   BookOpen, Search, Volume2, Star, 
   X, Sparkles, ChevronRight, Filter 
 } from "lucide-react";
-import { DICTIONARY_DATABASE, lookupDictionary } from "../../data/dictionaryData.js";
+import {
+  DICTIONARY_DATABASE,
+  DICTIONARY_STATS,
+  lookupDictionary,
+  resolveExamplesForEntry,
+  searchDictionaryEntries
+} from "../../data/dictionaryData.js";
 import { speechService } from "../../services/speechService.js";
+
+const PAGE_SIZE = 60;
 
 export default function SmartDictionaryModal({
   selectedWord = null,
@@ -18,6 +26,7 @@ export default function SmartDictionaryModal({
   const [searchQuery, setSearchQuery] = useState("");
   const [currentEntry, setCurrentEntry] = useState(null);
   const [hskFilter, setHskFilter] = useState("all"); // "all" | "HSK 1" ... "HSK 6" | "favorites"
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [favorites, setFavorites] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("chinese_ai_favorites") || "[]");
@@ -84,14 +93,9 @@ export default function SmartDictionaryModal({
 
   const isFavorited = currentEntry && favorites.some(f => f.zh === currentEntry.zh);
 
-  // Filtered dictionary list
-  const filteredList = DICTIONARY_DATABASE.filter(item => {
-    if (hskFilter === "favorites") {
-      return favorites.some(f => f.zh === item.zh);
-    }
-    if (hskFilter === "all") return true;
-    return item.level === hskFilter;
-  });
+  // Live filtered dictionary list across 4,870+ HSK 1-6 entries (tone-insensitive)
+  const filteredList = searchDictionaryEntries(searchQuery, hskFilter, favorites);
+  const currentExamples = resolveExamplesForEntry(currentEntry);
 
   const content = (
     <div className="space-y-4">
@@ -101,8 +105,11 @@ export default function SmartDictionaryModal({
         <input
           type="text"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Tra cứu Hán tự, Pinyin, HSK 1-6 hoặc tiếng Việt..."
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setVisibleLimit(PAGE_SIZE);
+          }}
+          placeholder={`Tra cứu ${DICTIONARY_STATS.total.toLocaleString("vi-VN")} từ Hán tự, Pinyin, HSK 1-6 hoặc tiếng Việt...`}
           className="w-full pl-10 pr-24 py-2.5 rounded-2xl glass-panel text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-inner"
         />
         <button
@@ -183,13 +190,13 @@ export default function SmartDictionaryModal({
           )}
 
           {/* Example Sentences with Audio */}
-          {currentEntry.examples && currentEntry.examples.length > 0 && (
+          {currentExamples && currentExamples.length > 0 && (
             <div className="space-y-2 pt-1">
               <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                 Ví dụ giao tiếp thực tế:
               </div>
               <div className="space-y-1.5">
-                {currentEntry.examples.map((ex, i) => (
+                {currentExamples.map((ex, i) => (
                   <div
                     key={i}
                     className="p-2.5 sm:p-3 rounded-2xl bg-black/30 border border-white/5 flex items-center justify-between gap-2.5"
@@ -230,24 +237,31 @@ export default function SmartDictionaryModal({
           {["all", "HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "favorites"].map((lvl) => (
             <button
               key={lvl}
-              onClick={() => setHskFilter(lvl)}
+              onClick={() => {
+                setHskFilter(lvl);
+                setVisibleLimit(PAGE_SIZE);
+              }}
               className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all ${
                 hskFilter === lvl
                   ? "bg-purple-600 text-white shadow-md shadow-purple-600/30"
                   : "glass-pill text-slate-400 hover:text-white"
               }`}
             >
-              {lvl === "all" ? "Tất cả" : lvl === "favorites" ? `Đã lưu (${favorites.length})` : lvl}
+              {lvl === "all"
+                ? `Tất cả (${DICTIONARY_STATS.total.toLocaleString("vi-VN")})`
+                : lvl === "favorites"
+                ? `Đã lưu (${favorites.length})`
+                : `${lvl} (${DICTIONARY_STATS.byLevel[lvl] || 0})`}
             </button>
           ))}
         </div>
 
         {/* Words Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
-          {filteredList.slice(0, 30).map((item, idx) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+          {filteredList.slice(0, visibleLimit).map((item, idx) => (
             <button
-              key={idx}
-              onClick={() => setCurrentEntry(item)}
+              key={`${item.zh}-${idx}`}
+              onClick={() => setCurrentEntry({ ...item, examples: resolveExamplesForEntry(item) })}
               className={`p-2 sm:p-2.5 rounded-2xl glass-pill hover:bg-white/10 text-left transition-all active:scale-95 flex items-center justify-between ${
                 currentEntry?.zh === item.zh ? "border-purple-500 bg-purple-900/30" : ""
               }`}
@@ -261,6 +275,18 @@ export default function SmartDictionaryModal({
             </button>
           ))}
         </div>
+
+        {filteredList.length > visibleLimit && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((v) => v + PAGE_SIZE)}
+              className="px-4 py-1.5 rounded-xl glass-pill hover:bg-white/10 text-xs font-semibold text-purple-300 active:scale-95 transition-all"
+            >
+              Xem thêm ({(filteredList.length - visibleLimit).toLocaleString("vi-VN")} từ nữa)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

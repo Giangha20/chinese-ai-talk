@@ -492,7 +492,9 @@ function tryDictionaryExplain(raw, lower) {
     }`,
     vi: `Từ "${entry.zh}" (${entry.pinyin}${entry.hv ? `, Hán Việt: ${entry.hv}` : ""}) trình độ ${
       entry.level || "HSK"
-    }, nghĩa là "${entry.vi}".${entry.definition ? ` ${entry.definition}` : ""}${
+    }, nghĩa là "${entry.vi}".${
+      entry.definition && entry.definition !== entry.vi ? ` ${entry.definition}` : ""
+    }${
       entry.usageTip ? ` Mẹo dùng: ${entry.usageTip}.` : ""
     }${exZh ? ` Ví dụ: ${exZh}${exVi}` : " Bạn thử đặt một câu với từ này xem sao?"}`
   };
