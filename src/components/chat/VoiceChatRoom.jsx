@@ -49,6 +49,7 @@ export default function VoiceChatRoom({
   const isContinuousActiveRef = useRef(false);
   const continuousTimerRef = useRef(null);
   const chatScrollRef = useRef(null);
+  const prefetchedGreetingRef = useRef("");
 
   const buildGreetingMessage = (persona, learner) => {
     const base = persona.greetings;
@@ -91,6 +92,20 @@ export default function VoiceChatRoom({
       setMessages([buildGreetingMessage(currentPersona, userName)]);
     }
   }, [currentPersona, userName, messages.length]);
+
+  // Warm /api/tts HTTP & server cache non-blockingly for instant greeting playback
+  useEffect(() => {
+    const first = messages[0];
+    if (!first || first.role !== "assistant" || !first.zh) return;
+    const key = `${first.zh}|${currentVoice?.neuralVoiceId || currentVoice?.id || ""}|${speechRate}`;
+    if (prefetchedGreetingRef.current === key) return;
+    prefetchedGreetingRef.current = key;
+    speechService.prefetch({
+      text: first.zh,
+      voiceProfile: currentVoice,
+      rate: speechRate
+    });
+  }, [messages, currentVoice, speechRate]);
 
   // Auto-scroll on new message
   useEffect(() => {
@@ -163,14 +178,14 @@ export default function VoiceChatRoom({
           callbacks.onEnd();
         }
 
-        // Continuous 2-way conversation: Auto-listen after AI stops speaking (350ms pause)
+        // Continuous 2-way conversation: Auto-listen quickly after AI stops speaking (200ms pause)
         if (isContinuousMode && isContinuousActiveRef.current) {
           setOrbState("idle");
           continuousTimerRef.current = setTimeout(() => {
             if (isContinuousActiveRef.current) {
               startContinuousListening();
             }
-          }, 350);
+          }, 200);
         } else {
           setOrbState("idle");
         }

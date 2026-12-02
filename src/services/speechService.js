@@ -339,6 +339,32 @@ class SpeechService {
   }
 
   /**
+   * Resolve consistent Edge Neural voice key and /api/tts URL across playback and prefetch.
+   */
+  resolveVoiceKey(voiceProfile) {
+    return voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
+  }
+
+  buildTtsUrl(text, voiceKey, rate = 1.0, timings = false) {
+    const base = `/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    return timings ? `${base}&timings=1` : base;
+  }
+
+  /**
+   * Warm server & browser HTTP cache non-blockingly for instant greeting or upcoming reply audio.
+   */
+  prefetch({ text, voiceProfile = null, rate = 1.0 }) {
+    if (typeof window === "undefined" || typeof fetch !== "function") return;
+    const cleanText = String(text || "").trim();
+    if (!cleanText) return;
+    if ((localStorage.getItem("chinese_ai_tts_mode") || "neural") === "device_speech") return;
+
+    const voiceKey = this.resolveVoiceKey(voiceProfile);
+    const url = this.buildTtsUrl(cleanText, voiceKey, rate, true);
+    fetch(url, { signal: AbortSignal.timeout(2500) }).catch(() => {});
+  }
+
+  /**
    * Speak Chinese text with distinct 12 Neural AI Voices & real WordBoundary clock synchronization
    */
   speak({
@@ -377,7 +403,7 @@ class SpeechService {
       return;
     }
 
-    const voiceKey = voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
+    const voiceKey = this.resolveVoiceKey(voiceProfile);
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
     // When UI tracks boundaries OR on mobile where preloaded AudioContext backup keeps sound guaranteed,
@@ -400,7 +426,7 @@ class SpeechService {
     }
 
     // Standalone preview / single phrase playback via shared mobile-unlocked <audio>
-    const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false);
     const audio = this.getSharedAudio() || new Audio();
     audio.onplay = null;
     audio.ontimeupdate = null;
@@ -502,7 +528,7 @@ class SpeechService {
     const timeoutId = setTimeout(() => controller.abort(), 3800);
 
     try {
-      const url = `/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}&timings=1`;
+      const url = this.buildTtsUrl(text, voiceKey, rate, true);
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
 

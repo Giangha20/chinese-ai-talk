@@ -4,6 +4,7 @@
 import http from "node:http";
 import { finished } from "node:stream/promises";
 import { speechBoundaries } from "./server/speechBoundaries.js";
+import { serveKnowledge } from "./server/knowledgeService.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,6 +178,19 @@ export async function handleApiRequest(req, res, next) {
       if (!res.destroyed && !res.headersSent) {
         res.writeHead(502, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message }));
+      }
+    }
+    return;
+  }
+
+  // Live Bilingual Knowledge & Translation Endpoint (/api/knowledge)
+  if (url.pathname === "/api/knowledge" && req.method === "GET") {
+    try {
+      await serveKnowledge(url, res);
+    } catch (err) {
+      if (!res.destroyed && !res.headersSent) {
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ status: "empty", reason: err.message }));
       }
     }
     return;

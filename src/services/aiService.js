@@ -1,8 +1,10 @@
 // AI Conversation Engine & Error Correction Service
 // Two-Person Natural Dialogue Engine with Multi-Turn Context Memory, Direct QA & Anti-Repetition
-// Calibrated for HSK 1 - 6 & Personas (Teacher Wang, Xiao Ming, Waiter Li, etc.)
+// Upgraded with Bilingual Knowledge Treasury, Live Wikipedia/Translate, Safe Calculator, Converter & HSK Dictionary
 
 import { convertToPinyin } from "./pinyinService.js";
+import { lookupKnowledgeTreasury } from "../data/knowledgeTreasury.js";
+import { lookupDictionary } from "../data/dictionaryData.js";
 
 // Anti-repetition ring memory: avoids repeating identical phrasing consecutively
 const lastUsedIndices = new Map();
@@ -68,6 +70,7 @@ function inferPreviousTopic(history = []) {
   if (q.includes("吃辣") || q.includes("微辣")) return "spicy_food";
   if (q.includes("晴天") || q.includes("冬天") || q.includes("冷吗") || q.includes("天气怎么样")) return "weather_reply";
   if (q.includes("纯茶") || q.includes("加什么小料") || q.includes("黑咖啡") || q.includes("喝几杯") || q.includes("喝够水")) return "drink_reply";
+  if (q.includes("河内")) return "travel_hanoi";
   if (q.includes("爬长城") || q.includes("逛故宫") || q.includes("自然风景") || q.includes("哪个城市") || q.includes("旅游")) return "travel_choice";
   if (q.includes("声调还是背生词") || q.includes("学多久中文") || q.includes("学中文")) return "study_reply";
   if (q.includes("自己做饭") || q.includes("尝过烤鸭") || q.includes("吃了什么")) return "food_reply";
@@ -85,11 +88,12 @@ function inferPreviousTopic(history = []) {
 function respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }) {
   if (!prevTopic) return null;
 
-  // Don't hijack if user clearly started a brand-new question
+  // Don't hijack if user clearly started a brand-new question (unless referring back with "ở đó / chỗ đó / 那儿")
+  const hasAnaphoricRef = /(ở đó|chỗ đó|nơi đó|món đó|thế còn|vậy à|thế à|那里|那儿|那家)/i.test(lower);
   const isNewExplicitQuestion =
     raw.includes("?") || raw.includes("？") ||
     /(几|哪|什么|为什么|怎么|多少|你是|你叫|bạn|tại sao|vì sao|mấy giờ|thứ mấy|bao nhiêu|nói thế nào|là gì)/.test(lower);
-  if (isNewExplicitQuestion && raw.length > 10) return null;
+  if (isNewExplicitQuestion && raw.length > 10 && !hasAnaphoricRef) return null;
 
   const isNegative = /^(不|没|不太|不是很|一点点|很少|thỉnh thoảng|hơi|ít|không|chưa|ko)/.test(lower) || lower.includes("不能") || lower.includes("不敢") || lower.includes("没去") || lower.includes("不会");
   const isPositive = /^(能|会|可以|是|对|好|挺|超|非常|很|去过|có|được|rất|thích|ok|vâng|ừ)/.test(lower) || lower.includes("能吃") || lower.includes("喜欢");
@@ -128,6 +132,24 @@ function respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }
         };
       }
       break;
+
+    case "travel_hanoi":
+      if (lower.includes("美食") || lower.includes("好吃") || lower.includes("吃") || lower.includes("ngon") || lower.includes("món") || lower.includes("quán")) {
+        return {
+          zh: `提到河内美食我口水都要流下来了${nameSuffixZh}！那里的牛肉河粉（Phở bò）、烤肉米线（Bún chả）还有还剑湖边的鸡蛋咖啡简直绝绝子！你最推荐哪一家地道老店？`,
+          vi: `Nhắc tới đồ ăn Hà Nội là mình chảy nước miếng luôn rồi đó${nameSuffixVi}! Phở bò, bún chả với cà phê trứng bên Hồ Hoàn Kiếm đúng chuẩn hết nước chấm! Bạn hay ăn nhất ở quán quen nào?`
+        };
+      }
+      if (isPositive || lower.includes("去过") || lower.includes("đi rồi")) {
+        return {
+          zh: `真羡慕你去过河内${nameSuffixZh}！听说三十六行街和西湖日落超美，你印象最深的是那里的风景还是美食？`,
+          vi: `Ghen tị ghê vì bạn đi Hà Nội rồi đó${nameSuffixVi}! Nghe nói Phố Cổ 36 phố phường và hoàng hôn Hồ Tây đẹp mê hồn, bạn ấn tượng nhất cảnh đẹp hay đồ ăn ở đó?`
+        };
+      }
+      return {
+        zh: `哈，那有机会咱们以后一定要去河内逛逛还剑湖、吃一碗热腾腾的正宗河粉${nameSuffixZh}！平时放假你喜欢去哪里玩？`,
+        vi: `Haha, vậy có dịp nhất định phải ghé Hà Nội dạo Hồ Hoàn Kiếm, ăn tô phở nóng hổi nhé${nameSuffixVi}! Nghỉ lễ bạn thường thích đi du lịch đâu?`
+      };
 
     case "travel_choice":
       if (lower.includes("长城") || lower.includes("trường thành")) {
@@ -225,44 +247,272 @@ function respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }
 }
 
 /**
- * Evaluate simple spoken arithmetic questions naturally ("3 + 5", "10 nhân 2 bằng mấy")
+ * Safe recursive-descent arithmetic parser supporting +, -, *, /, parentheses, and decimals (no eval).
  */
-function tryMathQuestion(raw, lower) {
-  const match = raw.match(/(\d+(?:\.\d+)?)\s*([+\-*/x×÷]|cộng|trừ|nhân|chia|加|减|乘|除以)\s*(\d+(?:\.\d+)?)/i);
-  if (!match) return null;
+function evaluateSafeMathExpression(expr) {
+  let pos = 0;
+  const skipSpaces = () => {
+    while (pos < expr.length && expr[pos] === " ") pos++;
+  };
 
-  const a = Number(match[1]);
-  const op = match[2].toLowerCase();
-  const b = Number(match[3]);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  function parseNumber() {
+    skipSpaces();
+    const start = pos;
+    if (expr[pos] === "+" || expr[pos] === "-") pos++;
+    let digits = 0;
+    while (pos < expr.length && ((expr[pos] >= "0" && expr[pos] <= "9") || expr[pos] === ".")) {
+      if (expr[pos] >= "0" && expr[pos] <= "9") digits++;
+      pos++;
+    }
+    if (digits === 0) throw new Error("NAN");
+    const num = Number(expr.slice(start, pos));
+    if (!Number.isFinite(num)) throw new Error("NAN");
+    return num;
+  }
 
-  let ans;
-  let opZh = "";
-  let opVi = "";
-  if (op === "+" || op === "cộng" || op === "加") {
-    ans = a + b; opZh = "加"; opVi = "cộng";
-  } else if (op === "-" || op === "trừ" || op === "减") {
-    ans = a - b; opZh = "减"; opVi = "trừ";
-  } else if (op === "*" || op === "x" || op === "×" || op === "nhân" || op === "乘") {
-    ans = a * b; opZh = "乘以"; opVi = "nhân";
-  } else {
-    if (b === 0) {
+  function parseFactor() {
+    skipSpaces();
+    if (expr[pos] === "(") {
+      pos++;
+      const val = parseExpression();
+      skipSpaces();
+      if (expr[pos] !== ")") throw new Error("PAREN");
+      pos++;
+      return val;
+    }
+    if (expr[pos] === "+" || expr[pos] === "-") {
+      const sign = expr[pos] === "-" ? -1 : 1;
+      pos++;
+      return sign * parseFactor();
+    }
+    return parseNumber();
+  }
+
+  function parseTerm() {
+    let val = parseFactor();
+    while (pos < expr.length) {
+      skipSpaces();
+      const op = expr[pos];
+      if (op !== "*" && op !== "/") break;
+      pos++;
+      const rhs = parseFactor();
+      if (op === "/") {
+        if (rhs === 0) throw new Error("DIV_ZERO");
+        val /= rhs;
+      } else {
+        val *= rhs;
+      }
+    }
+    return val;
+  }
+
+  function parseExpression() {
+    let val = parseTerm();
+    while (pos < expr.length) {
+      skipSpaces();
+      const op = expr[pos];
+      if (op !== "+" && op !== "-") break;
+      pos++;
+      const rhs = parseTerm();
+      val = op === "+" ? val + rhs : val - rhs;
+    }
+    return val;
+  }
+
+  const result = parseExpression();
+  skipSpaces();
+  if (pos !== expr.length || !Number.isFinite(result)) throw new Error("SYNTAX");
+  return Number.isInteger(result) ? result : Number(result.toFixed(4));
+}
+
+/**
+ * Normalize Vietnamese/Chinese math words and evaluate multi-step arithmetic expressions.
+ */
+function tryArithmeticParser(raw, lower) {
+  let normalized = lower
+    .replace(/×/g, " * ")
+    .replace(/÷/g, " / ")
+    .replace(/(\d)\s*x\s*(\d|\()/gi, "$1 * $2")
+    .replace(/(cộng|加)/gi, " + ")
+    .replace(/(trừ|减)/gi, " - ")
+    .replace(/(nhân|乘以|乘)/gi, " * ")
+    .replace(/(chia|除以|除)/gi, " / ");
+
+  const exprMatch = normalized.match(/[\d.(][\d+\-*/().\s]{1,72}\d|\(\s*[\d+\-*/().\s]+\)/);
+  if (!exprMatch) return null;
+
+  const candidate = exprMatch[0].replace(/\s+/g, " ").trim();
+  if (!/[+\-*/]/.test(candidate) || candidate.length > 80) return null;
+
+  const hasMathCue =
+    /[=?？]/.test(raw) ||
+    /(bằng|mấy|bao nhiêu|tính|kết quả|等于|几|多少)/i.test(lower) ||
+    raw.trim().length <= candidate.length + 4;
+  if (!hasMathCue) return null;
+
+  try {
+    const ans = evaluateSafeMathExpression(candidate);
+    const spokenExpr = candidate
+      .replace(/\*/g, "×")
+      .replace(/\//g, "÷");
+    const zhExpr = spokenExpr
+      .replace(/\+/g, "加")
+      .replace(/-(?=\s*\d)/g, "减")
+      .replace(/×/g, "乘以")
+      .replace(/÷/g, "除以");
+
+    return {
+      zh: `哈哈，这题可难不倒我！${zhExpr}等于${ans}对吧？换我用中文考考你，100减25等于多少呀？`,
+      vi: `Haha, phép tính này không làm khó được mình đâu! ${spokenExpr} = ${ans} đúng không nào? Đổi lại mình thử bạn nhé: 100 trừ 25 bằng bao nhiêu?`
+    };
+  } catch (err) {
+    if (err.message === "DIV_ZERO") {
       return {
         zh: "哈哈，任何数都不能除以零哦！你这是在考我的数学吗？那换我来考你，100减35等于多少？",
         vi: "Haha, không chia được cho số 0 đâu nhé! Bạn đang kiểm tra toán của mình đấy à? Thế đổi lại mình đố bạn: 100 trừ 35 bằng bao nhiêu?"
       };
     }
-    ans = Number((a / b).toFixed(2)); opZh = "除以"; opVi = "chia";
+    return null;
+  }
+}
+
+/**
+ * Convert temperatures (°C <-> °F) and currencies (RMB <-> VND reference ~3,500 VND/RMB).
+ */
+function tryUnitOrCurrencyConversion(raw, lower) {
+  // Temperature conversion
+  const tempMatch = raw.match(/(-?\d+(?:\.\d+)?)\s*(?:°\s*|độ\s*)?([cf]|摄氏度|华氏度)(?=\s|$|[?!.,，。！？])/i);
+  const asksTempConvert =
+    /(đổi|sang|thành|bằng\s*(?:bao\s*nhiêu|mấy)|等于|换算|là\s*mấy|bao\s*nhiêu)/i.test(lower) ||
+    (/°?[cf]/i.test(raw) && /(độ\s*f|°f|độ\s*c|°c|华氏|摄氏)/i.test(lower) && raw.match(/([cf]|摄氏度|华氏度)/gi)?.length >= 2);
+
+  if (tempMatch && asksTempConvert) {
+    const val = Number(tempMatch[1]);
+    const unitRaw = tempMatch[2].toLowerCase();
+    const isCelsius = unitRaw === "c" || unitRaw.includes("摄氏");
+    if (Number.isFinite(val)) {
+      if (isCelsius) {
+        const f = Number(((val * 9) / 5 + 32).toFixed(1));
+        return {
+          zh: `摄氏${val}度大约等于华氏${f}度哦！你是在看天气预报吗？今天你那边热不热？`,
+          vi: `${val}°C đổi ra tương đương khoảng ${f}°F nhé! Bạn đang xem dự báo thời tiết à? Chỗ bạn hôm nay nóng không?`
+        };
+      }
+      const c = Number((((val - 32) * 5) / 9).toFixed(1));
+      return {
+        zh: `华氏${val}度换算过来大约是摄氏${c}度！这样看温度是不是清楚多了？`,
+        vi: `${val}°F đổi sang độ C là khoảng ${c}°C nhé! Nhìn theo độ C dễ hình dung hơn hẳn đúng không?`
+      };
+    }
   }
 
-  // Only fire if clearly asking a calculation
-  const looksLikeQuestion = lower.includes("=") || lower.includes("mấy") || lower.includes("bao nhiêu") || lower.includes("等于") || lower.includes("几") || raw.length <= 24;
-  if (!looksLikeQuestion) return null;
+  // Currency conversion RMB <-> VND (~3,500 VND per 1 RMB reference)
+  const RMB_TO_VND = 3500;
+  const rmbMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(vạn|万|nghìn|ngàn|k|triệu)?\s*(nhân dân tệ|tệ|rmb|cny|人民币|元|块钱|块)(?=\s|$|[?!.,，。！？])/i);
+  const vndMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(nghìn|ngàn|k|triệu|tr)?\s*(việt nam đồng|vnđ|vnd|đồng)(?=\s|$|[?!.,，。！？])/i);
+  const scaleMultiplier = (unit) => {
+    if (!unit) return 1;
+    if (unit === "vạn" || unit === "万") return 10000;
+    if (unit === "nghìn" || unit === "ngàn" || unit === "k") return 1000;
+    if (unit === "triệu" || unit === "tr") return 1000000;
+    return 1;
+  };
+  const asksMoneyConvert =
+    /(bằng|đổi|sang|ra|tính|bao nhiêu|mấy|tiền việt|tiền trung|多少|换|值)/i.test(lower) ||
+    Boolean(rmbMatch && vndMatch);
+
+  if (rmbMatch && asksMoneyConvert && !/(tiết|bài)/i.test(lower)) {
+    const baseNum = Number(rmbMatch[1].replace(",", "."));
+    const rmb = baseNum * scaleMultiplier(rmbMatch[2]);
+    if (Number.isFinite(rmb) && rmb > 0) {
+      const vnd = Math.round(rmb * RMB_TO_VND);
+      const formattedVnd = vnd.toLocaleString("vi-VN");
+      return {
+        zh: `按大约1人民币等于3500越南盾来算，${rmb}人民币差不多是${formattedVnd}越南盾左右哦！你打算去中国旅游还是买东西呀？`,
+        vi: `Theo tỷ giá tham khảo ~3.500đ/tệ, ${rmb.toLocaleString("vi-VN")} nhân dân tệ tương đương khoảng ${formattedVnd} VNĐ nhé! Bạn đang tính đi du lịch hay đặt hàng Trung Quốc à?`
+      };
+    }
+  }
+
+  if (vndMatch && /(tệ|nhân dân tệ|rmb|cny|人民币|元|块)/i.test(lower)) {
+    const baseNum = Number(vndMatch[1].replace(",", "."));
+    const vnd = baseNum * scaleMultiplier(vndMatch[2]);
+    if (Number.isFinite(vnd) && vnd > 0) {
+      const rmb = Number((vnd / RMB_TO_VND).toFixed(2));
+      return {
+        zh: `按参考汇率算，${vnd.toLocaleString("vi-VN")}越南盾大约能换${rmb}元人民币哦！学会中文数字后买东西砍价超方便的！`,
+        vi: `Theo tỷ giá tham khảo ~3.500đ/tệ, ${vnd.toLocaleString("vi-VN")} VNĐ đổi được khoảng ${rmb} nhân dân tệ nhé! Biết đếm tiền tiếng Trung sau này mặc cả tiện cực kỳ luôn!`
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Evaluate math, temperature, or currency questions cleanly without eval().
+ */
+function trySmartUtilities(raw, lower) {
+  return tryUnitOrCurrencyConversion(raw, lower) || tryArithmeticParser(raw, lower);
+}
+
+/**
+ * Inline HSK 1-6 Dictionary lookup when user asks meaning, reading, or pinyin of a Chinese word.
+ */
+function tryDictionaryExplain(raw, lower) {
+  const asksWordMeaning =
+    /(nghĩa là gì|có nghĩa là|đọc thế nào|đọc là gì|đọc sao|phiên âm|pinyin|cách đọc|什么意思|怎么读|怎么念|拼音)/i.test(
+      lower
+    );
+
+  if (!asksWordMeaning) return null;
+
+  const quoted = raw.match(/["'“”‘’「」]([^"'“”‘’「」]{1,12})["'“”‘’「」]/);
+  const hanzi = raw.match(/[\u4e00-\u9fff]{1,6}/);
+  let term = quoted?.[1] || hanzi?.[0] || "";
+
+  if (!term) {
+    term = raw
+      .replace(/^(?:từ|chữ|tra từ|cụm từ|cho hỏi)\s+/i, "")
+      .replace(/\s*(?:có nghĩa là gì|nghĩa là gì|đọc thế nào|đọc là gì|đọc sao|phiên âm là gì|pinyin là gì|什么意思|怎么读)\s*[?!.]*$/i, "")
+      .trim();
+  }
+
+  if (!term || term.length > 16) return null;
+  const entry = lookupDictionary(term);
+  if (!entry) return null;
+
+  const firstExample = Array.isArray(entry.examples) ? entry.examples[0] : null;
+  const exZh = typeof firstExample === "string" ? firstExample : firstExample?.zh || "";
+  const exVi = typeof firstExample === "object" && firstExample?.vi ? ` (${firstExample.vi})` : "";
 
   return {
-    zh: `哈哈，这题可难不倒我！${a}${opZh}${b}等于${ans}对吧？你考完我数学，那我用中文考考你，你平时算数快吗？`,
-    vi: `Haha, câu này không làm khó được mình đâu! ${a} ${opVi} ${b} bằng ${ans} đúng không nào? Bạn đố toán mình xong rồi, bình thường bạn tính nhẩm có nhanh không?`
+    zh: `“${entry.zh}”读作 ${entry.pinyin}，意思是“${entry.vi}”。${
+      exZh ? `比如你可以说：${exZh}` : "来，试着跟我念一遍，或者用它造个句子吧？"
+    }`,
+    vi: `Từ "${entry.zh}" (${entry.pinyin}${entry.hv ? `, Hán Việt: ${entry.hv}` : ""}) trình độ ${
+      entry.level || "HSK"
+    }, nghĩa là "${entry.vi}".${entry.definition ? ` ${entry.definition}` : ""}${
+      entry.usageTip ? ` Mẹo dùng: ${entry.usageTip}.` : ""
+    }${exZh ? ` Ví dụ: ${exZh}${exVi}` : " Bạn thử đặt một câu với từ này xem sao?"}`
   };
+}
+
+/**
+ * Extract target phrase when user asks how to say something in Chinese.
+ */
+function extractPhraseToTranslate(raw) {
+  const quoted = raw.match(/["'“”‘’]([^"'“”‘’]{2,80})["'“”‘’]/);
+  if (quoted?.[1]) return quoted[1].trim();
+
+  return raw
+    .replace(/^(?:cho\s+(?:mình|tôi|em)\s+hỏi\s+|hỏi\s+chút\s+|này\s+)?(?:câu|từ|cụm\s+từ|chữ)?\s*/i, "")
+    .replace(
+      /\s*(?:trong\s+tiếng\s+trung|bằng\s+tiếng\s+trung|tiếng\s+trung\s+nói\s+thế\s+nào|tiếng\s+trung\s+nói\s+sao|tiếng\s+trung\s+là\s+gì|nói\s+bằng\s+tiếng\s+trung|dịch\s+sang\s+tiếng\s+trung|nói\s+thế\s+nào|nói\s+sao|怎么说|用中文怎么说|什么意思)\s*[?!？！.]*$/i,
+      ""
+    )
+    .replace(/[?!？！]+$/g, "")
+    .trim();
 }
 
 /**
@@ -301,7 +551,7 @@ function tryPhraseTranslationQuestion(raw, lower) {
   ];
 
   for (const item of phraseBook) {
-    if (item.keys.some(k => lower.includes(k))) {
+    if (item.keys.some((k) => lower.includes(k))) {
       return {
         zh: `记好啦！这句话在中文里地道的说法是“${item.zhPhrase}”。超实用的对吧？来，你现在跟着我用这句话造个句子或者读一遍试试？`,
         vi: `Ghi nhớ ngay nè! Câu này nói chuẩn bản xứ là "${item.zhPhrase}" (${item.noteVi}). Siêu hữu ích đúng không? Nào, bạn thử đọc lại hoặc đặt một câu với cụm này cùng mình nhé?`
@@ -309,9 +559,24 @@ function tryPhraseTranslationQuestion(raw, lower) {
     }
   }
 
+  const candidatePhrase = extractPhraseToTranslate(raw);
   return {
-    zh: `这个问题问得好！如果是日常地道口语表达，你把你想说的完整越南语短句发给我（比如“Hôm nay trời đẹp quá”），我立刻教你最自然的地道中文并带你练发音！你想先学哪一句？`,
-    vi: `Câu hỏi hay lắm! Bạn cứ gõ cụm từ hoặc câu cụ thể muốn hỏi (ví dụ: "Chúc ngủ ngon", "Bao nhiêu tiền", "Khỏe không"...), mình sẽ bày cho bạn cách nói chuẩn người bản xứ và giải thích chi tiết ngay! Bạn muốn học câu nào trước nào?`
+    __liveTranslateQuery: candidatePhrase && candidatePhrase.length >= 2 ? candidatePhrase : raw,
+    zh: `这个问题问得好！你把你想说的完整越南语短句发给我（比如“Hôm nay trời đẹp quá”），我立刻教你最自然的地道中文并带你练发音！你想先学哪一句？`,
+    vi: `Câu hỏi hay lắm! Bạn cứ gõ cụm từ hoặc câu cụ thể muốn hỏi, mình sẽ dịch chuẩn người bản xứ và giải thích chi tiết ngay! Bạn muốn học câu nào trước nào?`
+  };
+}
+
+/**
+ * Look up curated bilingual encyclopedia entries in < 3ms.
+ */
+function tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi) {
+  const entry = lookupKnowledgeTreasury(raw);
+  if (!entry) return null;
+
+  return {
+    zh: `这方面我刚好了解${nameSuffixZh}！${entry.zh}`,
+    vi: `Chủ đề này mình rành lắm${nameSuffixVi}! ${entry.vi}`
   };
 }
 
@@ -576,7 +841,13 @@ function matchDomainDialogue({
     ]);
   }
 
-  if (lower.includes("你好") || lower.includes("xin chào") || lower.includes("chào") || lower.includes("hello") || lower.includes("hi") || lower.includes("哈喽") || lower.includes("嗨")) {
+  if (
+    lower.includes("你好") ||
+    lower.includes("xin chào") ||
+    lower.includes("哈喽") ||
+    lower.includes("嗨") ||
+    /(?:^|[\s,!.?？])(?:hi|hello|chào)(?:$|[\s,!.?？])/i.test(lower)
+  ) {
     return pickNonRepetitive("greetings_human", [
       {
         zh: `嗨${nameSuffixZh}！好久不见的感觉呢，今天过得开心吗？快跟我讲讲今天发生什么好玩的事儿吧！`,
@@ -929,6 +1200,94 @@ function generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi })
   ]);
 }
 
+function ensureZhSentenceEnd(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return "";
+  return /[。！？?!.]$/.test(clean) ? clean : `${clean}。`;
+}
+
+function isPersonalConversationalTurn(lower) {
+  const startsPersonal = /^(?:bạn|cậu|thầy|cô|mình|tôi|em|anh|chị|你|我)\s+(?:có\s+)?(?:thích|yêu|ăn|uống|ngủ|khỏe|tên|ở|làm|mấy\s+tuổi|bao\s+nhiêu\s+tuổi|cảm\s+thấy|đang)/i.test(
+    lower
+  );
+  const hasEncyclopedicCue = /(là gì|là ai|ở đâu|nằm ở|tại sao|vì sao|lịch sử|nguồn gốc|nguyên lý|cách làm|công thức|tác dụng|như thế nào|ý nghĩa)/i.test(
+    lower
+  );
+  return startsPersonal && !hasEncyclopedicCue;
+}
+
+function shouldQueryLiveWiki(raw) {
+  const clean = String(raw || "").trim();
+  const lower = clean.toLowerCase();
+  if (clean.length < 4 || clean.length > 140) return false;
+  if (
+    /^(haha|hihi|hehe|ok|oke|okay|ừ|uh|à|ờ|vâng|dạ|cảm ơn|thanks|xin chào|hello|hi|chào|bye|tạm biệt|không có gì)\b/i.test(
+      lower
+    )
+  ) {
+    return false;
+  }
+
+  const hasFactCue =
+    /(là ai|là gì|ở đâu|nằm ở|tại sao|vì sao|khi nào|bao nhiêu|nước nào|thủ đô|lịch sử|kể về|nói về|giải thích|tìm hiểu|biết về|có biết|ai phát minh|ai sáng lập|của nước nào|谁是|是谁|是什么|在哪|为什么|介绍|怎么形成)/i.test(
+      lower
+    );
+  if (hasFactCue) return true;
+
+  if (isPersonalConversationalTurn(lower)) return false;
+
+  const startsPronoun = /^(?:bạn|mình|tôi|em|anh|chị|hôm nay|ngày mai|tuần|你|我|今天|明天)\b/i.test(lower);
+  if (/[?？]$/.test(clean) && !startsPronoun) return true;
+
+  return !startsPronoun && clean.length >= 3 && clean.length <= 55;
+}
+
+async function fetchKnowledgeEndpoint(params) {
+  const qs = new URLSearchParams(params).toString();
+  const url =
+    typeof window !== "undefined" && window.location?.origin?.startsWith("http")
+      ? `/api/knowledge?${qs}`
+      : `${(typeof process !== "undefined" && process.env?.CHINESE_AI_SERVER_URL) || "http://localhost:3000"}/api/knowledge?${qs}`;
+
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(2800) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.status === "ok" && data.zh ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
+  if (trace.liveTranslateQuery) {
+    const data = await fetchKnowledgeEndpoint({
+      type: "translate",
+      q: trace.liveTranslateQuery
+    });
+    if (data?.zh) {
+      const zh = `记好啦${trace.nameSuffixZh}！这句话在中文里可以说：“${data.zh}”。听起来是不是很地道？试着跟我读一遍，或者告诉我你想在哪种场合用它？`;
+      const vi = `Ghi nhớ ngay nhé${trace.nameSuffixVi}! Câu "${data.vi}" nói bằng tiếng Trung tự nhiên là "${data.zh}". Bạn thử đọc theo mình một lần xem, hay muốn dùng câu này trong tình huống nào?`;
+      return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
+    }
+    return null;
+  }
+
+  if (trace.usedOpenFallback && shouldQueryLiveWiki(message)) {
+    const data = await fetchKnowledgeEndpoint({
+      type: "wiki",
+      q: message.trim()
+    });
+    if (data?.zh) {
+      const zh = `我知道哦${trace.nameSuffixZh}！${ensureZhSentenceEnd(data.zh)} 你平时也常关注这类知识吗？`;
+      const vi = `Mình biết chứ${trace.nameSuffixVi}! Về "${data.title}": ${data.vi} Bạn cũng hay tìm hiểu về chủ đề này đúng không?`;
+      return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
+    }
+  }
+
+  return null;
+}
+
 /**
  * Main AI generation function
  */
@@ -956,13 +1315,34 @@ export async function sendChatMessage({
     }
   }
 
-  return generateHumanLikeResponse({ message, history, persona, hskLevel, userName, grammarCheck });
+  const trace = {
+    liveTranslateQuery: null,
+    usedOpenFallback: false,
+    nameSuffixZh: "",
+    nameSuffixVi: ""
+  };
+  const tier1Reply = generateHumanLikeResponse({
+    message,
+    history,
+    persona,
+    hskLevel,
+    userName,
+    grammarCheck,
+    trace
+  });
+
+  const liveUpgrade = await tryLiveKnowledgeUpgrade({
+    message,
+    trace,
+    fallbackReply: tier1Reply
+  });
+  return liveUpgrade || tier1Reply;
 }
 
 /**
  * Multi-turn Natural Human-to-Human Conversational Engine
  */
-function generateHumanLikeResponse({ message, history = [], persona, hskLevel, userName = "Học Viên", grammarCheck }) {
+function generateHumanLikeResponse({ message, history = [], persona, hskLevel, userName = "Học Viên", grammarCheck, trace = null }) {
   const raw = message.trim();
   const lower = raw.toLowerCase();
   const cleanLearner = (userName || "").trim();
@@ -972,14 +1352,25 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
 
   const prevTopic = inferPreviousTopic(history);
 
-  const chosen =
-    tryMathQuestion(raw, lower) ||
-    tryPhraseTranslationQuestion(raw, lower) ||
+  const phraseMatch = tryPhraseTranslationQuestion(raw, lower);
+  const specificMatch =
+    trySmartUtilities(raw, lower) ||
+    tryDictionaryExplain(raw, lower) ||
+    phraseMatch ||
     tryExplicitChoiceQuestion(raw, nameSuffixZh, nameSuffixVi) ||
     respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }) ||
+    (!isPersonalConversationalTurn(lower) && tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi)) ||
     matchDomainDialogue({ raw, lower, persona, hskLevel, cleanLearner, nameSuffixZh, nameSuffixVi }) ||
-    tryDynamicYesNoQuestion(raw, lower, nameSuffixZh, nameSuffixVi) ||
-    generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi });
+    tryDynamicYesNoQuestion(raw, lower, nameSuffixZh, nameSuffixVi);
+
+  if (trace) {
+    trace.liveTranslateQuery = phraseMatch?.__liveTranslateQuery || null;
+    trace.usedOpenFallback = !specificMatch;
+    trace.nameSuffixZh = nameSuffixZh;
+    trace.nameSuffixVi = nameSuffixVi;
+  }
+
+  const chosen = specificMatch || generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi });
 
   const zh = chosen.zh;
   const vi = chosen.vi;
