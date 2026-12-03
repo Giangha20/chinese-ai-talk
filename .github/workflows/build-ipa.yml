@@ -1,0 +1,92 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build iOS Unsigned IPA (~35MB Offline Audio Bundle)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production web assets & sync Capacitor iOS
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Build iOS Application without signing
+        run: |
+          cd ios/App
+          mkdir -p build/Payload
+
+          echo "===> Running xcodebuild..."
+          xcodebuild clean build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            -xcconfig ../ci_build.xcconfig \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Searching for App.app..."
+            APP_PATH=$(find build -name "App.app" -type d | head -n 1)
+          fi
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: App.app was not found!"
+            find build -maxdepth 4 -print
+            exit 1
+          fi
+
+          echo "===> Found App at: $APP_PATH"
+          cp -R "$APP_PATH" build/Payload/
+
+          echo "===> Packaging ChineseAITalk.ipa..."
+          cd build
+          zip -r -y ChineseAITalk.ipa Payload
+          ls -lh ChineseAITalk.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChineseAITalk-iOS-ipa
+          path: ios/App/build/ChineseAITalk.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
+        with:
+          tag_name: ${{ github.ref_name == 'main' && 'latest-ios' || github.ref_name }}
+          name: "CHINESE AI TALK iOS (${{ github.ref_name }})"
+          body: "Bản cài đặt iOS (.ipa) cho CHINESE AI TALK – tích hợp 4.870 từ vựng HSK 1–6, 1.236 câu giao tiếp, AI hội thoại thông minh & gói âm thanh Edge Neural MP3 offline."
+          files: ios/App/build/ChineseAITalk.ipa
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

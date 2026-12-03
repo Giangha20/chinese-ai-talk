@@ -1,0 +1,16 @@
+{
+  "appId": "com.chineseaitalk.app",
+  "appName": "Chinese AI Talk",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0d0e17"
+    }
+  }
+}

@@ -8,10 +8,14 @@
     "build": "vite build",
     "start": "node server.js",
     "build:start": "vite build && node server.js",
+    "cap:sync": "vite build && npx cap sync ios",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.84.0",
     "msedge-tts": "^2.1.1",

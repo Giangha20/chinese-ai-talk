@@ -1459,10 +1459,69 @@ function shouldQueryLiveWiki(raw) {
   return !startsPronoun && !/[\u4e00-\u9fff]/.test(clean) && /^[A-ZÀ-Ỹ][^\s]+(?:\s+[^\s]+){1,5}$/.test(clean);
 }
 
+async function fetchDirectCorsWiki(rawQuery) {
+  const cleanTopic = rawQuery
+    .replace(/^(?:cho hỏi|bạn biết|nói về|kể về|ai là|cái gì là|tại sao)\s+/i, "")
+    .replace(/\s+(?:là ai|là gì|ở đâu|nằm ở đâu|như thế nào)\s*[?!.]*$/i, "")
+    .replace(/[?!？！]+$/g, "")
+    .trim();
+  if (!cleanTopic || cleanTopic.length < 2) return null;
+
+  try {
+    const sRes = await fetch(
+      `https://vi.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        cleanTopic
+      )}&format=json&srlimit=1&origin=*`,
+      { signal: AbortSignal.timeout(2500) }
+    );
+    const sJson = await sRes.json();
+    const topTitle = sJson?.query?.search?.[0]?.title;
+    if (!topTitle) return null;
+
+    const pRes = await fetch(
+      `https://vi.wikipedia.org/w/api.php?action=query&prop=langlinks|extracts&exintro=1&explaintext=1&exsentences=2&lllang=zh&titles=${encodeURIComponent(
+        topTitle
+      )}&format=json&origin=*`,
+      { signal: AbortSignal.timeout(2500) }
+    );
+    const pJson = await pRes.json();
+    const page = Object.values(pJson?.query?.pages || {})[0];
+    const viText = String(page?.extract || "").replace(/\([^)]*\)/g, "").trim();
+    const zhTitle = page?.langlinks?.[0]?.["*"];
+    if (!viText || !zhTitle) return null;
+
+    const zRes = await fetch(`https://zh.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(zhTitle)}`, {
+      headers: { "Accept-Language": "zh-cn" },
+      signal: AbortSignal.timeout(2500)
+    });
+    const zJson = await zRes.json();
+    const zhExtract = String(zJson?.extract || "")
+      .replace(/（[^）]*）/g, "")
+      .replace(/\([^)]*\)/g, "")
+      .split(/(?<=[。！？])/)[0]
+      ?.trim();
+    if (!zhExtract || zhExtract.length < 6) return null;
+
+    return { status: "ok", source: "wiki-cors", title: page.title || topTitle, zh: zhExtract, vi: viText.slice(0, 175) };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchKnowledgeEndpoint(params) {
   const qs = new URLSearchParams(params).toString();
-  const url =
-    typeof window !== "undefined" && window.location?.origin?.startsWith("http")
+  const isBrowser = typeof window !== "undefined";
+  const proto = isBrowser ? window.location?.protocol || "" : "";
+  const isNative = proto === "capacitor:" || proto === "ionic:" || proto === "file:" || Boolean(isBrowser && window.Capacitor?.isNativePlatform?.());
+  const customBase = isBrowser && typeof localStorage !== "undefined" ? (localStorage.getItem("chinese_ai_server_url") || "").replace(/\/+$/, "") : "";
+
+  if (isNative && !customBase) {
+    return params.type === "wiki" ? fetchDirectCorsWiki(params.q) : null;
+  }
+
+  const url = isNative
+    ? `${customBase}/api/knowledge?${qs}`
+    : isBrowser && window.location?.origin?.startsWith("http")
       ? `/api/knowledge?${qs}`
       : `${(typeof process !== "undefined" && process.env?.CHINESE_AI_SERVER_URL) || "http://localhost:3000"}/api/knowledge?${qs}`;
 
