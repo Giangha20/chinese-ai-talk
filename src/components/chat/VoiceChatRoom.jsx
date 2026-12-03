@@ -45,11 +45,13 @@ export default function VoiceChatRoom({
   const [isContinuousMode, setIsContinuousMode] = useState(true);
   const [currentPlayingMsgId, setCurrentPlayingMsgId] = useState(null);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [micNotice, setMicNotice] = useState("");
 
   const isContinuousActiveRef = useRef(false);
   const continuousTimerRef = useRef(null);
   const chatScrollRef = useRef(null);
   const prefetchedGreetingRef = useRef("");
+  const textInputRef = useRef(null);
 
   const buildGreetingMessage = (persona, learner) => {
     const base = persona.greetings;
@@ -134,6 +136,13 @@ export default function VoiceChatRoom({
       onError: (err) => {
         console.warn("STT Continuous Error:", err);
         setOrbState("idle");
+        const msg = String(err?.message || err?.error || "");
+        if (msg.includes("không hỗ trợ") || msg.includes("not-allowed") || msg.includes("network")) {
+          setMicNotice(
+            "Trên app iOS offline, hãy chạm ô nhập bên dưới rồi bấm biểu tượng 🎙️ trên bàn phím iPhone để nói hoặc gõ trực tiếp nhé!"
+          );
+          setTimeout(() => textInputRef.current?.focus(), 80);
+        }
       },
       onEnd: () => {
         if (orbState === "listening") {
@@ -648,16 +657,26 @@ export default function VoiceChatRoom({
       </div>
 
       {/* Unified Permanent Text & Voice Input Bar (Safe clearance above mobile dock) */}
-      <div className="pt-2 pb-2 mb-4 lg:mb-0 shrink-0">
+      <div className="pt-2 pb-2 mb-4 lg:mb-0 shrink-0 space-y-1.5">
+        {micNotice && (
+          <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[11px] flex items-center justify-between gap-2">
+            <span>{micNotice}</span>
+            <button type="button" onClick={() => setMicNotice("")} className="text-amber-300 font-bold shrink-0">✕</button>
+          </div>
+        )}
         <form 
           onSubmit={handleSendText}
           className="flex items-center gap-2 p-1.5 rounded-2xl glass-panel border border-white/15 shadow-2xl focus-within:ring-2 focus-within:ring-purple-500 transition-all"
         >
           {/* Text Input Field */}
           <input
+            ref={textInputRef}
             type="text"
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={(e) => {
+              setInputText(e.target.value);
+              if (micNotice) setMicNotice("");
+            }}
             placeholder="Nhập tiếng Trung hoặc tiếng Việt..."
             className="flex-1 pl-3 pr-2 py-2 bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none"
           />
