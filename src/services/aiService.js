@@ -4,7 +4,113 @@
 
 import { convertToPinyin } from "./pinyinService.js";
 import { lookupKnowledgeTreasury } from "../data/knowledgeTreasury.js";
-import { lookupDictionary } from "../data/dictionaryData.js";
+import { lookupDictionary, searchDictionaryEntries } from "../data/dictionaryData.js";
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Word-boundary safe phrase matcher: prevents Latin substring traps
+ * (e.g. "cảm" inside "cảm ơn", "nước" inside "Nước Nga", "hi" inside "nhiêu").
+ */
+function hasTerm(lowerText, terms) {
+  for (const term of terms) {
+    const t = term.toLowerCase();
+    if (/[\u4e00-\u9fff]/.test(t)) {
+      if (lowerText.includes(t)) return true;
+    } else {
+      const re = new RegExp(`(?:^|[^a-zA-ZÀ-ỹ0-9_])${escapeRegex(t)}(?=$|[^a-zA-ZÀ-ỹ0-9_])`, "i");
+      if (re.test(lowerText)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve pure Chinese persona display name & role for Chinese sentences (no Vietnamese mixing).
+ */
+function getPersonaIdentity(persona) {
+  const rawName = String(persona?.name || "小华");
+  const zhMatch = rawName.match(/^([\u4e00-\u9fff]+)/);
+  const idMap = {
+    teacher_wang: { zhName: "王老师", zhRole: "中文老师" },
+    friend_xiaoming: { zhName: "小明", zhRole: "中国好朋友" },
+    restaurant_waiter: { zhName: "小李", zhRole: "餐厅服务员" },
+    hotel_receptionist: { zhName: "张经理", zhRole: "酒店经理" },
+    shopping_clerk: { zhName: "小张", zhRole: "店铺店员" },
+    office_colleague: { zhName: "陈同事", zhRole: "职场伙伴" },
+    hsk_examiner: { zhName: "刘考官", zhRole: "HSK考官" },
+    tour_guide: { zhName: "小陈", zhRole: "导游" },
+    neighbor_granny: { zhName: "张奶奶", zhRole: "热心邻居" }
+  };
+  const fallback = idMap[persona?.id] || {
+    zhName: zhMatch?.[1] || (persona?.role?.toLowerCase().includes("giáo") ? "王老师" : "小明"),
+    zhRole: "中文口语伙伴"
+  };
+  return {
+    zhName: zhMatch?.[1] || fallback.zhName,
+    zhRole: fallback.zhRole,
+    viName: rawName,
+    viRole: persona?.role || "bạn luyện nói tiếng Trung"
+  };
+}
+
+/**
+ * Scan user messages across session history to remember name, age, city, job, and life events.
+ */
+function extractUserMemory(history = [], currentRaw = "", userName = "Học Viên") {
+  const memory = {
+    name: hasCustomName((userName || "").trim()) ? userName.trim() : "",
+    age: "",
+    city: "",
+    job: "",
+    relationship: "",
+    latestEvent: ""
+  };
+
+  const userTexts = [
+    ...history.filter((m) => m && m.role === "user" && (m.zh || m.text)).map((m) => String(m.zh || m.text)),
+    currentRaw
+  ].filter(Boolean);
+
+  for (const txt of userTexts) {
+    const low = txt.toLowerCase();
+
+    const nameMatch = txt.match(/(?:mình|tôi|em)\s+tên\s+(?:là\s+)?([A-ZÀ-Ỹa-zà-ỹ][\wÀ-ỹ]{1,18})/i) ||
+      txt.match(/(?:我叫|我的名字是)([\u4e00-\u9fffA-Za-z]{1,12})/);
+    if (nameMatch?.[1] && !/^(gì|ai|什么|谁)$/i.test(nameMatch[1])) {
+      memory.name = nameMatch[1].trim();
+    }
+
+    const ageMatch = txt.match(/(?:năm nay\s+)?(\d{1,2})\s*(?:tuổi|t\b|岁)/i);
+    if (ageMatch?.[1]) {
+      const n = Number(ageMatch[1]);
+      if (n >= 5 && n <= 100) memory.age = String(n);
+    }
+
+    const cityMatch = txt.match(/(?:sống ở|đang ở|ở tại|tại thành phố|tại|quê ở|住在|在)\s*(Hà Nội|Hồ Chí Minh|TP\.?\s*HCM|Sài Gòn|Đà Nẵng|Hải Phòng|Cần Thơ|Huế|Nha Trang|Đà Lạt|Bắc Ninh|Việt Nam|北京|上海|广州|深圳|河内|胡志明市|越南)/i);
+    if (cityMatch?.[1]) {
+      memory.city = cityMatch[1].trim();
+    }
+
+    const jobMatch = txt.match(/(?:làm\s+(?:nghề\s+)?|là\s+|đang\s+làm\s+)(kỹ sư[^,.?!]*?|lập trình viên[^,.?!]*?|sinh viên[^,.?!]*?|học sinh|giáo viên[^,.?!]*?|bác sĩ|nhân viên[^,.?!]*?|thiết kế[^,.?!]*?|kinh doanh[^,.?!]*?|kế toán|công nhân|bộ đội|tự do)(?=\s+(?:ở|tại|từ)|[,.?!]|$)/i) ||
+      txt.match(/(?:我是|我做|我在做)(老师|医生|学生|工程师|程序员|设计师|职员|老板)/);
+    if (jobMatch?.[1]) {
+      memory.job = jobMatch[1].trim();
+    }
+
+    if (/(chia tay|thất tình|cãi nhau với người yêu)/i.test(low)) memory.relationship = "conflict";
+    else if (/(có người yêu|đang yêu|vợ|chồng)/i.test(low)) memory.relationship = "taken";
+    else if (/(độc thân|chưa có người yêu|ế)/i.test(low)) memory.relationship = "single";
+
+    if (/(kẹt xe|tắc đường|mua xe|phỏng vấn|thi cử|cãi nhau|sếp mắng)/i.test(low)) {
+      memory.latestEvent = txt.trim();
+    }
+  }
+
+  return memory;
+}
 
 // Anti-repetition ring memory: avoids repeating identical phrasing consecutively
 const lastUsedIndices = new Map();
@@ -501,41 +607,51 @@ function tryDictionaryExplain(raw, lower) {
 }
 
 /**
- * Extract target phrase when user asks how to say something in Chinese.
+ * Extract clean target phrase when user asks how to say something in Chinese.
  */
 function extractPhraseToTranslate(raw) {
   const quoted = raw.match(/["'“”‘’]([^"'“”‘’]{2,80})["'“”‘’]/);
   if (quoted?.[1]) return quoted[1].trim();
 
-  return raw
+  let clean = String(raw || "")
     .replace(/^(?:cho\s+(?:mình|tôi|em)\s+hỏi\s+|hỏi\s+chút\s+|này\s+)?(?:câu|từ|cụm\s+từ|chữ)?\s*/i, "")
     .replace(
-      /\s*(?:trong\s+tiếng\s+trung|bằng\s+tiếng\s+trung|tiếng\s+trung\s+nói\s+thế\s+nào|tiếng\s+trung\s+nói\s+sao|tiếng\s+trung\s+là\s+gì|nói\s+bằng\s+tiếng\s+trung|dịch\s+sang\s+tiếng\s+trung|nói\s+thế\s+nào|nói\s+sao|怎么说|用中文怎么说|什么意思)\s*[?!？！.]*$/i,
+      /\s*(?:(?:ở|trong|sang|bằng|với)\s+)?(?:tiếng\s+trung(?:\s+quốc)?\s*)?(?:nói\s+thế\s+nào|nói\s+như\s+thế\s+nào|nói\s+sao|viết\s+thế\s+nào|gọi\s+là\s+gì|dịch\s+(?:ra|sang)\s+tiếng\s+trung|tiếng\s+trung\s+là\s+gì|là\s+gì|怎么说|用中文怎么说|用汉语怎么说|什么意思)\s*[?!？！.]*$/i,
       ""
     )
-    .replace(/[?!？！]+$/g, "")
+    .replace(/\s+(?:ở|trong|sang|bằng)\s*$/i, "")
+    .replace(/[?!？！.]+$/g, "")
     .trim();
+
+  clean = clean.replace(/^(?:từ|cụm từ|câu|chữ)\s+/i, "").trim();
+  return clean;
 }
 
 /**
- * Teach common Chinese translations when user asks "... tiếng Trung nói thế nào / 怎么说?"
+ * Teach Chinese translations: checks curated idioms -> 4,870 HSK 1-6 dictionary -> live translate.
  */
 function tryPhraseTranslationQuestion(raw, lower) {
   const asksHowToSay =
     lower.includes("tiếng trung nói") ||
     lower.includes("nói bằng tiếng trung") ||
     lower.includes("nói thế nào") ||
+    lower.includes("nói như thế nào") ||
     lower.includes("nói sao") ||
     lower.includes("tiếng trung là gì") ||
+    lower.includes("trong tiếng trung là gì") ||
+    lower.includes("trong tiếng trung gọi là") ||
+    lower.includes("trong tiếng trung nói") ||
     lower.includes("dịch sang tiếng trung") ||
     lower.includes("怎么说") ||
-    lower.includes("用中文") ||
-    lower.includes("什么意思");
+    lower.includes("用中文怎么");
 
   if (!asksHowToSay) return null;
 
+  const candidatePhrase = extractPhraseToTranslate(raw);
+  const candidateLower = candidatePhrase.toLowerCase();
+
   const phraseBook = [
-    { keys: ["yêu", "thích bạn", "love"], zhPhrase: "我爱你 (Wǒ ài nǐ)", noteVi: "nghĩa là 'Anh/Em yêu em/anh' — nhớ đọc rõ thanh 4 ở chữ 爱 (ài) nhé!" },
+    { keys: ["anh yêu em", "em yêu anh", "thích bạn", "love"], zhPhrase: "我爱你 (Wǒ ài nǐ)", noteVi: "nghĩa là 'Anh/Em yêu em/anh' — nhớ đọc rõ thanh 4 ở chữ 爱 (ài) nhé!" },
     { keys: ["ngủ ngon", "good night"], zhPhrase: "晚安 (Wǎn'ān)", noteVi: "nghĩa là 'Chúc ngủ ngon' — người Trung Quốc dùng cực kỳ phổ biến mỗi tối." },
     { keys: ["cảm ơn", "thank"], zhPhrase: "谢谢 (Xièxie)", noteVi: "hoặc nói thân mật hơn là '太感谢你了' (Cảm ơn bạn nhiều lắm)." },
     { keys: ["xin lỗi", "sorry"], zhPhrase: "不好意思 / 对不起 (Bù hǎoyìsi / Duìbuqǐ)", noteVi: "'不好意思' dùng cho chuyện nhỏ hàng ngày, '对不起' dùng khi xin lỗi trang trọng hơn." },
@@ -543,7 +659,7 @@ function tryPhraseTranslationQuestion(raw, lower) {
     { keys: ["đói", "hungry"], zhPhrase: "我饿了 (Wǒ è le)", noteVi: "rất tự nhiên khi muốn rủ bạn bè đi ăn cơm." },
     { keys: ["mệt", "tired"], zhPhrase: "我累了 (Wǒ lèi le)", noteVi: "dùng khi muốn tâm sự là hôm nay mình thấm mệt rồi." },
     { keys: ["sinh nhật", "birthday"], zhPhrase: "生日快乐 (Shēngrì kuàilè)", noteVi: "nghĩa là 'Chúc mừng sinh nhật!'." },
-    { keys: ["bao nhiêu tiền", "mấy tiền", "giá"], zhPhrase: "多少钱？(Duōshao qián?)", noteVi: "câu hỏi cửa miệng khi đi mua sắm hay ăn uống ở Trung Quốc." },
+    { keys: ["bao nhiêu tiền", "mấy tiền"], zhPhrase: "多少钱？(Duōshao qián?)", noteVi: "câu hỏi cửa miệng khi đi mua sắm hay ăn uống ở Trung Quốc." },
     { keys: ["tạm biệt", "hẹn gặp lại", "bye"], zhPhrase: "拜拜 / 回头见 (Bàibai / Huítóu jiàn)", noteVi: "'回头见' nghe cực kỳ tự nhiên như người bản xứ hay nói 'lát gặp lại nhé'." },
     { keys: ["chào buổi sáng", "morning"], zhPhrase: "早上好 / 早安 (Zǎoshang hǎo)", noteVi: "hoặc nói ngắn gọn với bạn thân là '早呀！(Zǎo ya!)'." },
     { keys: ["rất vui được gặp", "làm quen"], zhPhrase: "很高兴认识你 (Hěn gāoxìng rènshi nǐ)", noteVi: "câu mở đầu kinh điển khi mới làm quen bạn mới." },
@@ -553,19 +669,38 @@ function tryPhraseTranslationQuestion(raw, lower) {
   ];
 
   for (const item of phraseBook) {
-    if (item.keys.some((k) => lower.includes(k))) {
+    if (item.keys.some((k) => hasTerm(candidateLower || lower, [k]))) {
       return {
-        zh: `记好啦！这句话在中文里地道的说法是“${item.zhPhrase}”。超实用的对吧？来，你现在跟着我用这句话造个句子或者读一遍试试？`,
-        vi: `Ghi nhớ ngay nè! Câu này nói chuẩn bản xứ là "${item.zhPhrase}" (${item.noteVi}). Siêu hữu ích đúng không? Nào, bạn thử đọc lại hoặc đặt một câu với cụm này cùng mình nhé?`
+        zh: `记好啦！这句话在中文里地道的说法是“${item.zhPhrase}”。来，你试着用它造个句子或跟我读一遍？`,
+        vi: `Ghi nhớ ngay nè! Câu này nói chuẩn bản xứ là "${item.zhPhrase}" (${item.noteVi}). Bạn thử đọc lại hoặc đặt một câu với cụm này nhé?`
       };
     }
   }
 
-  const candidatePhrase = extractPhraseToTranslate(raw);
+  // Check exact match across the 4,870 HSK 1-6 dictionary words before hitting live translation
+  if (candidatePhrase && candidatePhrase.length <= 25) {
+    const hits = searchDictionaryEntries(candidatePhrase, "all");
+    const exactEntry =
+      hits.find((x) => x.vi.toLowerCase().split(/[;,]/)[0].trim() === candidateLower) ||
+      (hits.length === 1 ? hits[0] : null);
+    if (exactEntry) {
+      const full = lookupDictionary(exactEntry.zh) || exactEntry;
+      const ex = Array.isArray(full.examples) && full.examples[0] ? full.examples[0] : null;
+      return {
+        zh: `“${candidatePhrase}”在中文里是“${full.zh}”（${full.pinyin}）哦！${
+          ex?.zh ? `比如：${ex.zh}` : "试着用它造个句子吧？"
+        }`,
+        vi: `"${candidatePhrase}" trong tiếng Trung là "${full.zh}" (${full.pinyin} – ${full.level}), nghĩa đầy đủ: ${full.vi}.${
+          ex?.zh ? ` Ví dụ: ${ex.zh} (${ex.vi})` : " Bạn thử đặt một câu với từ này xem?"
+        }`
+      };
+    }
+  }
+
   return {
     __liveTranslateQuery: candidatePhrase && candidatePhrase.length >= 2 ? candidatePhrase : raw,
-    zh: `这个问题问得好！你把你想说的完整越南语短句发给我（比如“Hôm nay trời đẹp quá”），我立刻教你最自然的地道中文并带你练发音！你想先学哪一句？`,
-    vi: `Câu hỏi hay lắm! Bạn cứ gõ cụm từ hoặc câu cụ thể muốn hỏi, mình sẽ dịch chuẩn người bản xứ và giải thích chi tiết ngay! Bạn muốn học câu nào trước nào?`
+    zh: `这个问题问得好！你把你想说的越南语短句发给我（比如“Hôm nay trời đẹp quá”），我立刻教你最地道的中文表达！`,
+    vi: `Câu hỏi hay lắm! Bạn cứ gõ cụm từ hoặc câu cụ thể muốn hỏi, mình sẽ dịch chuẩn bản xứ và giải thích chi tiết ngay!`
   };
 }
 
@@ -583,9 +718,184 @@ function tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi) {
 }
 
 /**
- * Dynamically answer explicit "A还是B" / "A hay B" choice questions BEFORE generic keyword hobbies
+ * Layer 1: Handle user meta-feedback ("ngu", "lạc đề") & requests to translate/explain AI's last sentence.
  */
-function tryExplicitChoiceQuestion(raw, nameSuffixZh, nameSuffixVi) {
+function tryMetaAndTutorHelp({ lower, history, nameSuffixZh, nameSuffixVi }) {
+  const criticPattern =
+    /(ngu quá|ngu thế|ngu vậy|trả lời ngu|khôn lên|thông minh hơn|thông minh lên|trả lời sai|lạc đề|đúng trọng tâm|vào trọng tâm|lan man|liên thiên|nói nhảm|linh tinh|dốt thế|ngốc thế)/i;
+  if (criticPattern.test(lower)) {
+    return pickNonRepetitive("meta_criticism", [
+      {
+        zh: `抱歉${nameSuffixZh}，刚才是我没理解准你的意思！以后我会直接回答重点，绝不啰嗦。你现在最想聊或者想问哪一件事？`,
+        vi: `Xin lỗi${nameSuffixVi} nhé, vừa rồi mình bắt chưa đúng ý bạn! Từ giờ mình sẽ đi thẳng vào trọng tâm, không trả lời vòng vo nữa. Bạn đang muốn hỏi hay nói về chuyện gì nhất?`
+      },
+      {
+        zh: `收到批评啦${nameSuffixZh}！那我认真听你说，你把问题再简短告诉我一次，这次保证对题！`,
+        vi: `Mình tiếp thu góp ý ngay${nameSuffixVi}! Nào, bạn nói ngắn gọn lại điều bạn muốn hỏi giúp mình một lần nhé, lần này mình tập trung trả lời đúng trọng tâm luôn!`
+      }
+    ]);
+  }
+
+  const asksTranslateLastAi =
+    /(không hiểu|chưa hiểu|dịch câu vừa rồi|dịch lại|giải thích lại|nói ngắn thôi|nói chậm|vừa nói gì|听不懂|看不懂|什么意思)/i.test(
+      lower
+    ) && !/["'“”「」]/.test(lower);
+
+  if (asksTranslateLastAi) {
+    const lastAi = [...history].reverse().find((m) => m && m.role === "assistant" && (m.zh || m.vi));
+    if (lastAi?.vi) {
+      return {
+        zh: `别着急${nameSuffixZh}，我用最简单的话给你讲一遍！刚才那句的意思就是下面这句越南语，你看懂了吗？哪里不懂继续问我！`,
+        vi: `Đừng lo${nameSuffixVi}, mình giải thích lại thật dễ hiểu nhé! Câu tiếng Trung vừa rồi có nghĩa là: "${lastAi.vi}". Bạn muốn mình giải thích kỹ từng từ nào trong câu đó không?`
+      };
+    }
+    return {
+      zh: `没关系${nameSuffixZh}，以后我尽量用简单一点的句子说，碰到生词随时点一下就能看意思！你想接着聊什么？`,
+      vi: `Không sao đâu${nameSuffixVi}, mình sẽ nói câu ngắn gọn dễ hiểu hơn nhé! Gặp chữ nào mới bạn cứ chạm thẳng vào chữ đó để xem nghĩa. Tiếp theo mình luyện chủ đề gì nhỉ?`
+    };
+  }
+
+  return null;
+}
+
+function mapJobToZh(jobVi) {
+  const low = String(jobVi || "").toLowerCase();
+  if (low.includes("it") || low.includes("lập trình") || low.includes("phần mềm")) return "IT工程师";
+  if (low.includes("kỹ sư") || low.includes("工程师")) return "工程师";
+  if (low.includes("sinh viên") || low.includes("học sinh")) return "学生";
+  if (low.includes("giáo viên") || low.includes("cô giáo")) return "老师";
+  if (low.includes("bác sĩ")) return "医生";
+  if (low.includes("thiết kế")) return "设计师";
+  if (low.includes("kế toán")) return "会计";
+  if (low.includes("kinh doanh")) return "销售";
+  return "工作";
+}
+
+function mapCityToZh(cityVi) {
+  const low = String(cityVi || "").toLowerCase();
+  if (low.includes("hà nội")) return "河内";
+  if (low.includes("hồ chí minh") || low.includes("sài gòn") || low.includes("hcm")) return "胡志明市";
+  if (low.includes("đà nẵng")) return "岘港";
+  if (low.includes("hải phòng")) return "海防";
+  if (low.includes("đà lạt")) return "大叻";
+  if (low.includes("việt nam")) return "越南";
+  return cityVi;
+}
+
+/**
+ * Layer 2: Recall remembered user facts across the session & greet self-introductions holistically.
+ */
+function tryUserMemoryAndIntro({ raw, lower, memory, personaInfo, nameSuffixZh, nameSuffixVi }) {
+  const asksMemoryRecall =
+    /(?:nhớ\s+(?:tên|tuổi|nghề|mình|tôi)|tôi\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu)|mình\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu|vừa\s+kể|vừa\s+nói)|bạn\s+biết\s+tôi|我叫什么|我多大|我在哪|我是谁)/i.test(
+      lower
+    );
+
+  if (asksMemoryRecall) {
+    const partsZh = [];
+    const partsVi = [];
+    if (memory.name) {
+      partsZh.push(`你叫${memory.name}`);
+      partsVi.push(`bạn tên ${memory.name}`);
+    }
+    if (memory.age) {
+      partsZh.push(`今年${memory.age}岁`);
+      partsVi.push(`${memory.age} tuổi`);
+    }
+    if (memory.job) {
+      partsZh.push(`是一名${mapJobToZh(memory.job)}`);
+      partsVi.push(`đang làm ${memory.job}`);
+    }
+    if (memory.city) {
+      partsZh.push(`现在住在${mapCityToZh(memory.city)}`);
+      partsVi.push(`đang ở ${memory.city}`);
+    }
+
+    if (partsVi.length > 0) {
+      return {
+        zh: `我当然记着呢${nameSuffixZh}！${partsZh.join("，")}，对不对？我可是认真听你说的每一句话哦！你还有啥想让我记住的吗？`,
+        vi: `Sao lại không nhớ chứ${nameSuffixVi}! Mình nhớ rõ là ${partsVi.join(", ")}, chuẩn chưa nào? Có thông tin gì mới muốn chia sẻ thêm với mình không?`
+      };
+    }
+  }
+
+  // Holistic personal self-introduction (e.g. "Mình 24 tuổi làm kỹ sư IT ở Hà Nội")
+  const hasMultiFactIntro =
+    (/(?:mình|tôi|em|我)/i.test(lower) && Boolean(memory.age) && (Boolean(memory.job) || Boolean(memory.city))) ||
+    (Boolean(memory.job) && Boolean(memory.city));
+
+  if (hasMultiFactIntro && !asksMemoryRecall && raw.length <= 120) {
+    const bioVi = [
+      memory.name ? `tên ${memory.name}` : "",
+      memory.age ? `${memory.age} tuổi` : "",
+      memory.job ? `làm ${memory.job}` : "",
+      memory.city ? `ở ${memory.city}` : ""
+    ].filter(Boolean);
+
+    if (bioVi.length >= 2) {
+      const followVi = memory.job?.toLowerCase().includes("it") || memory.job?.toLowerCase().includes("lập trình")
+        ? "Công việc bên công nghệ chắc bận lắm nhỉ, ở công ty bạn có dùng tiếng Trung nhiều không?"
+        : "Thường ngày công việc và cuộc sống ở đó của bạn thế nào?";
+      const followZh = memory.job?.toLowerCase().includes("it") || memory.job?.toLowerCase().includes("lập trình")
+        ? "IT技术工作肯定挺充实的吧，你平时工作里用得上中文吗？"
+        : "平时那边的生活节奏和工作状态怎么样呀？";
+
+      return {
+        zh: `太高兴认识你啦${memory.name ? `，${memory.name}` : nameSuffixZh}！${
+          memory.age ? `${memory.age}岁正是精力满满的年纪` : "听起来真不错"
+        }！记住你啦，我是${personaInfo.zhName}。${followZh}`,
+        vi: `Rất vui được biết thêm về bạn (${bioVi.join(", ")})! Mình ghi nhớ hết rồi nha. ${followVi}`
+      };
+    }
+  }
+
+  return null;
+}
+
+const COUNTRY_COMPARE_DB = {
+  nga: { zhName: "俄罗斯", viName: "Nga", areaKm2: 17.1, popM: 144 },
+  "trung quốc": { zhName: "中国", viName: "Trung Quốc", areaKm2: 9.6, popM: 1410 },
+  mỹ: { zhName: "美国", viName: "Mỹ", areaKm2: 9.8, popM: 335 },
+  "việt nam": { zhName: "越南", viName: "Việt Nam", areaKm2: 0.33, popM: 100 },
+  nhật: { zhName: "日本", viName: "Nhật Bản", areaKm2: 0.38, popM: 124 },
+  hàn: { zhName: "韩国", viName: "Hàn Quốc", areaKm2: 0.1, popM: 52 },
+  pháp: { zhName: "法国", viName: "Pháp", areaKm2: 0.55, popM: 68 },
+  đức: { zhName: "德国", viName: "Đức", areaKm2: 0.36, popM: 84 },
+  anh: { zhName: "英国", viName: "Anh", areaKm2: 0.24, popM: 68 }
+};
+
+/**
+ * Dynamically answer comparisons & explicit "A hay B" / "giữa A và B" / "A还是B" questions.
+ */
+function tryExplicitChoiceQuestion(raw, lower, nameSuffixZh, nameSuffixVi) {
+  // Country comparison (e.g. "Nước Mỹ và Trung Quốc nước nào lớn hơn?")
+  if (/(nước nào|lớn hơn|rộng hơn|đông dân hơn|nhỏ hơn|bên nào)/i.test(lower)) {
+    const matchedCountries = Object.entries(COUNTRY_COMPARE_DB).filter(([key]) =>
+      hasTerm(lower, [key, `nước ${key}`])
+    );
+    if (matchedCountries.length >= 2) {
+      const [[, c1], [, c2]] = matchedCountries;
+      const larger = c1.areaKm2 >= c2.areaKm2 ? c1 : c2;
+      const smaller = larger === c1 ? c2 : c1;
+      const morePop = c1.popM >= c2.popM ? c1 : c2;
+      const largerAreaWan = Math.round(larger.areaKm2 * 100);
+      const smallerAreaWan = Math.round(smaller.areaKm2 * 100);
+      const fmtPopZh = (popM) => (popM >= 100 ? `${Number((popM / 100).toFixed(2))}亿` : `${popM * 100}万`);
+      return {
+        zh: `论国土面积，${larger.zhName}（约${largerAreaWan}万平方公里）比${smaller.zhName}（约${smallerAreaWan}万平方公里）更大；但论人口，${morePop.zhName}更多（约${fmtPopZh(morePop.popM)}）哦！这两个国家你更想去哪个看看？`,
+        vi: `Về diện tích lãnh thổ thì ${larger.viName} (~${larger.areaKm2} triệu km²) rộng hơn ${smaller.viName} (~${smaller.areaKm2} triệu km²); còn về dân số thì ${morePop.viName} đông hơn (~${morePop.popM} triệu người)! Bạn thích khám phá nước nào hơn?`
+      };
+    }
+  }
+
+  // Tech brand comparison (iPhone vs Samsung/Android)
+  if ((lower.includes("iphone") || lower.includes("ios")) && (lower.includes("samsung") || lower.includes("android"))) {
+    return {
+      zh: `看重流畅稳定、保值和拍视频省心的话选 iPhone；喜欢屏幕鲜艳、自由度高、快充或折叠屏的话三星/安卓超香！${nameSuffixZh ? `${nameSuffixZh.slice(1)}，` : ""}你平时自己主力用的是哪一款？`,
+      vi: `Nếu bạn ưu tiên sự mượt mà ổn định lâu dài và quay video ngon thì chọn iPhone; còn thích màn hình đẹp rực rỡ, sạc nhanh, nhiều tính năng tùy biến thì Samsung/Android quá đỉnh! Hiện tại bạn đang dùng máy gì?`
+    };
+  }
+
   const zhChoice = raw.match(/(?:你|您)?(?:更|平时|比较)?(?:喜欢|爱|觉得|想|选|要|认为)?(.{1,12}?)(?:还是|或者)(.{1,12}?)[吗呢啊吧?？]*$/);
   if (zhChoice && zhChoice[1] && zhChoice[2]) {
     const optA = zhChoice[1].replace(/^(你|您|喜欢|爱|觉得|比较|更|是|想)/g, "").trim();
@@ -595,10 +905,20 @@ function tryExplicitChoiceQuestion(raw, nameSuffixZh, nameSuffixVi) {
       const chosenOpt = pickFirst ? optA : optB;
       const otherOpt = pickFirst ? optB : optA;
       return {
-        zh: `哈哈，如果要在“${optA}”和“${optB}”之间选一个的话，我个人会更偏爱“${chosenOpt}”哦！感觉特别对我的胃口，当然“${otherOpt}”也很不错。换作是你${nameSuffixZh}，你会毫不犹豫选哪一个？`,
-        vi: `Haha, nếu phải chọn giữa "${optA}" và "${optB}", cá nhân mình sẽ nghiêng về "${chosenOpt}" hơn một chút nè! Thấy hợp gu mình ghê, dĩ nhiên "${otherOpt}" cũng rất ổn áp. Đổi lại là bạn${nameSuffixVi}, bạn sẽ chọn bên nào?`
+        zh: `哈哈，如果要在“${optA}”和“${optB}”之间选一个的话，我个人会更偏爱“${chosenOpt}”哦！当然“${otherOpt}”也很不错。换作是你${nameSuffixZh}，你会选哪一个？`,
+        vi: `Haha, nếu phải chọn giữa "${optA}" và "${optB}", cá nhân mình nghiêng về "${chosenOpt}" hơn một chút nè! Dĩ nhiên "${otherOpt}" cũng rất ổn áp. Đổi lại là bạn${nameSuffixVi}, bạn sẽ chọn bên nào?`
       };
     }
+  }
+
+  const viBetween = raw.match(/giữa\s+(.{1,24}?)\s+(?:và|với|hay)\s+(.{1,24}?)\s+(?:thì\s+)?(?:cái\s+nào|bên\s+nào|ai|nước\s+nào|con\s+nào|món\s+nào)\s*(.{0,24})[?？]*$/i);
+  if (viBetween?.[1] && viBetween?.[2]) {
+    const optA = viBetween[1].trim();
+    const optB = viBetween[2].trim();
+    return {
+      zh: `说到“${optA}”和“${optB}”，两边各有优势呢！就看你自己更看重哪一方面的体验啦${nameSuffixZh}。如果要你二选一，你倾向选“${optA}”还是“${optB}”？`,
+      vi: `Đặt lên bàn cân giữa "${optA}" và "${optB}" thì mỗi bên đều có thế mạnh riêng đáng giá${nameSuffixVi}! Tùy xem bạn ưu tiên tiêu chí nào nhất thôi. Cá nhân bạn đang nghiêng về "${optA}" hay "${optB}" hơn?`
+    };
   }
 
   const viChoice = raw.match(/(?:bạn\s+)?(?:thích|chọn|thấy)\s+(.{1,20}?)\s+hay(?:\s+là)?\s+(.{1,20}?)[?？]*$/i);
@@ -607,8 +927,8 @@ function tryExplicitChoiceQuestion(raw, nameSuffixZh, nameSuffixVi) {
     const optB = viChoice[2].replace(/(hơn|không)[?？]*$/i, "").trim();
     if (optA && optB && optA !== optB) {
       return {
-        zh: `哈哈，说到“${optA}”还是“${optB}”，老实说我两样都挺喜欢的，不过硬要选的话我会偏向“${optA}”多一点！平时你自己的偏好是什么？`,
-        vi: `Haha, nói về "${optA}" hay "${optB}", thú thật mình cũng thích cả hai, nhưng bắt buộc chọn một thì mình nghiêng về "${optA}" hơn chút xíu! Còn sở thích của bạn thì sao?`
+        zh: `哈哈，说到“${optA}”还是“${optB}”，我两样都挺喜欢的，不过硬要选的话我会偏向“${optA}”多一点！平时你自己的偏好是什么？`,
+        vi: `Haha, nói về "${optA}" hay "${optB}", mình thấy cả hai đều hay, nhưng bắt buộc chọn một thì nghiêng về "${optA}" hơn chút xíu! Còn sở thích của bạn thì sao?`
       };
     }
   }
@@ -667,8 +987,8 @@ function matchDomainDialogue({
   raw,
   lower,
   persona,
+  personaInfo,
   hskLevel,
-  cleanLearner,
   nameSuffixZh,
   nameSuffixVi
 }) {
@@ -680,454 +1000,367 @@ function matchDomainDialogue({
   const displayHour = currentHour > 12 ? currentHour - 12 : currentHour === 0 ? 12 : currentHour;
 
   const weekdaysZh = ["日", "一", "二", "三", "四", "五", "六"];
-  const weekdaysVi = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  const weekdaysVi = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Bảy", "Thứ Sáu"];
+  weekdaysVi[5] = "Thứ Sáu";
+  weekdaysVi[6] = "Thứ Bảy";
   const currentWeekdayZh = weekdaysZh[now.getDay()];
   const currentWeekdayVi = weekdaysVi[now.getDay()];
 
-  // 1. Vietnamese understanding
+  // 0. Relationship conflict / stress / commute / daily empathy FIRST (never stolen by dating/weather checks)
+  if (hasTerm(lower, ["cãi nhau", "chia tay", "thất tình", "đau lòng", "tổn thương", "giận nhau", "吵架", "分手", "难过"])) {
+    return pickNonRepetitive("empathy_relationship", [
+      {
+        zh: `抱抱你${nameSuffixZh}！跟在乎的人闹矛盾心里肯定特别不好受。先深呼吸让情绪慢慢平复下来，等双方冷静后再好好沟通各自的想法。你现在想跟我说说怎么回事吗？我一直听着。`,
+        vi: `Thương bạn quá${nameSuffixVi}! Cãi nhau hay rạn nứt với người mình thương chắc chắn lòng nặng trĩu lắm. Cứ hít thở sâu thả lỏng trước đã rồi khi cả hai bình tĩnh hãy tâm sự nhẹ nhàng nhé. Bạn có muốn trút bầu tâm sự với mình không?`
+      }
+    ]);
+  }
+
+  if (hasTerm(lower, ["kẹt xe", "tắc đường", "sếp mắng", "bị mắng", "áp lực quá", "mệt quá", "mệt mỏi", "堵车", "被骂", "好累", "压力大"])) {
+    const isTraffic = hasTerm(lower, ["kẹt xe", "tắc đường", "堵车"]);
+    return isTraffic
+      ? {
+          zh: `哎呀，高峰期堵车真的太消耗精力了${nameSuffixZh}！在路上卡着又闷又累，回家赶紧喝口水伸个懒腰好好歇会儿。你平时通勤大概要花多久呀？`,
+          vi: `Ui chao, kẹt xe giờ cao điểm đúng là rút sạch năng lượng thật sự${nameSuffixVi}! Đứng ngoài đường khói bụi mệt phờ người luôn, về tới nhà nhớ uống ngụm nước nghỉ ngơi liền nhé. Ngày thường bạn đi làm mất tầm bao lâu?`
+        }
+      : pickNonRepetitive("feelings_tired_work", [
+          {
+            zh: `辛苦啦${nameSuffixZh}！遇到烦心事和压力别自己闷在心里，先喝杯热饮吃顿喜欢的安慰一下自己吧！今天主要是工作太忙还是遇上突发情况了？`,
+            vi: `Vất vả cho bạn rồi${nameSuffixVi}! Hôm nay bị áp lực hay chuyện bực mình cứ trút ra cho nhẹ lòng, nhớ tự thưởng cho mình món gì ngon nhé. Chuyện gì làm bạn mệt nhất hôm nay vậy?`
+          }
+        ]);
+  }
+
+  if (hasTerm(lower, ["mới mua", "vừa mua", "tậu", "刚买了", "买了新"])) {
+    return {
+      zh: `哇，恭喜你添新宝贝啦${nameSuffixZh}！买到心仪新东西的感觉一定超爽吧？快跟我说说好不好用，花了多少预算呀？`,
+      vi: `Oa, chúc mừng bạn vừa tậu đồ mới nha${nameSuffixVi}! Cảm giác mua được món đồ mình thích chắc chắn phấn khởi lắm đúng không? Dùng thấy ưng ý không kể mình nghe với!`
+    };
+  }
+
+  // 1. Politeness early check (before anything can misread "cảm" or "gợi ý")
+  if (hasTerm(lower, ["谢谢", "cảm ơn", "cám ơn", "thank", "thanks"])) {
+    return pickNonRepetitive("politeness_thanks", [
+      {
+        zh: `跟好朋友还这么客气干嘛${nameSuffixZh}！能帮到你我特别高兴，咱们接着聊吧！你接下来还想聊点什么？`,
+        vi: `Bạn bè với nhau mà khách sáo làm gì nè${nameSuffixVi}! Giúp được bạn là mình vui lắm rồi. Tiếp theo tụi mình trò chuyện về chủ đề gì đây?`
+      }
+    ]);
+  }
+
+  if (hasTerm(lower, ["再见", "tạm biệt", "bye", "晚安", "ngủ ngon"])) {
+    return pickNonRepetitive("politeness_bye", [
+      {
+        zh: `好嘞${nameSuffixZh}！今天聊得超开心，早点去休息做个美梦吧！明天随时再来找我聊天哦，晚安啦！`,
+        vi: `Oki nha${nameSuffixVi}! Hôm nay tâm sự với bạn vui cực kỳ, mau đi nghỉ ngơi mơ thật đẹp nhé! Mai rảnh lại vào buôn chuyện tiếp, chúc ngủ ngon!`
+      }
+    ]);
+  }
+
+  // 2. Vietnamese understanding
   if (lower.includes("tiếng việt") || lower.includes("越南语") || lower.includes("hiểu tiếng việt")) {
     return pickNonRepetitive("vietnamese_understanding", [
       {
-        zh: `哈哈，我当然能听懂越南语啦${nameSuffixZh}！遇到不会用中文说的词，你随时可以用越南语问我，我一边陪你聊天一边帮你翻译成地道中文。今天你想先聊什么话题？`,
-        vi: `Haha, dĩ nhiên là mình nghe hiểu tiếng Việt ngon ơ rồi${nameSuffixVi}! Gặp từ nào chưa biết nói bằng tiếng Trung bạn cứ hỏi mình bằng tiếng Việt, mình sẽ vừa trò chuyện vừa giúp bạn chuyển sang tiếng Trung chuẩn bản xứ. Hôm nay muốn buôn chuyện gì trước nào?`
-      },
-      {
-        zh: `没问题，我懂越南语！就像好朋友聊天一样，你用中文或越南语都可以，我都能接住！今天过得顺心吗？`,
-        vi: `Vô tư đi, mình hiểu tiếng Việt mà! Cứ coi như hai người bạn nói chuyện với nhau, bạn nói tiếng Trung hay tiếng Việt mình đều bắt nhịp được hết! Hôm nay mọi chuyện của bạn suôn sẻ chứ?`
+        zh: `哈哈，我当然能听懂越南语啦${nameSuffixZh}！遇到不会用中文说的词，你随时用越南语问我，我帮你翻译成地道中文。今天想先聊什么？`,
+        vi: `Haha, dĩ nhiên mình nghe hiểu tiếng Việt ngon ơ rồi${nameSuffixVi}! Gặp câu nào chưa biết nói bằng tiếng Trung cứ hỏi mình, mình sẽ vừa trò chuyện vừa giúp bạn chuyển sang tiếng Trung tự nhiên. Hôm nay muốn nói chuyện gì trước nào?`
       }
     ]);
   }
 
-  // 2. Time & Date
-  if (lower.includes("几点") || lower.includes("mấy giờ") || lower.includes("thời gian") || lower.includes("bây giờ")) {
+  // 3. Explicit Clock Time & Date Queries (never hijack "bây giờ học...")
+  const asksTimeExplicitly =
+    hasTerm(lower, ["几点", "现在几点", "mấy giờ", "xem giờ", "mấy h"]) ||
+    /^(?:bây giờ là mấy|hiện tại là mấy|cho hỏi mấy giờ)/i.test(lower);
+  if (asksTimeExplicitly) {
     return {
       zh: `现在是${timePeriodZh}${displayHour}点${currentMinute}分啦！时间过得真快，你今天打算忙到几点休息呀？`,
-      vi: `Bây giờ là ${displayHour} giờ ${currentMinute} phút ${timePeriodVi} rồi đó! Thời gian trôi nhanh ghê, hôm nay bạn tính sinh hoạt đến mấy giờ thì nghỉ ngơi?`
+      vi: `Bây giờ là ${displayHour} giờ ${currentMinute} phút ${timePeriodVi} rồi đó! Thời gian trôi nhanh ghê, hôm nay bạn tính sinh hoạt đến mấy giờ thì nghỉ?`
     };
   }
-  if (lower.includes("星期几") || lower.includes("礼拜几") || lower.includes("thứ mấy") || lower.includes("ngày mấy") || lower.includes("今天几号")) {
+  if (hasTerm(lower, ["星期几", "礼拜几", "thứ mấy", "ngày mấy", "hôm nay ngày bao nhiêu", "今天几号"])) {
     return {
-      zh: `今天是星期${currentWeekdayZh}，${now.getMonth() + 1}月${now.getDate()}号。时间过得飞快，你周末有什么好玩的安排吗？`,
-      vi: `Hôm nay là ${currentWeekdayVi}, ngày ${now.getDate()} tháng ${now.getMonth() + 1}. Thời gian trôi vèo vèo ấy nhỉ, cuối tuần này bạn có dự định gì vui chưa?`
+      zh: `今天是星期${currentWeekdayZh}，${now.getMonth() + 1}月${now.getDate()}号。你周末有什么好玩的安排吗？`,
+      vi: `Hôm nay là ${currentWeekdayVi}, ngày ${now.getDate()} tháng ${now.getMonth() + 1}. Cuối tuần này bạn có kế hoạch gì vui chưa?`
     };
   }
 
-  // 3. Remembering / Asking Learner Name & User Introducing Name
-  if (lower.includes("我叫什么") || lower.includes("我是谁") || lower.includes("tên tôi là gì") || lower.includes("tên mình là gì") || lower.includes("tôi tên gì") || lower.includes("mình tên gì") || lower.includes("tên tôi") || lower.includes("tên mình") || lower.includes("tôi là ai") || lower.includes("mình là ai") || lower.includes("nhớ tên")) {
-    return hasCustomName(cleanLearner)
-      ? pickNonRepetitive("learner_name_known", [
-          {
-            zh: `哈哈，当然记得啦${nameSuffixZh}！你是${cleanLearner}嘛，我们天天一起练习中文的老朋友了！今天有什么新鲜事想分享吗？`,
-            vi: `Haha, dĩ nhiên là nhớ chứ${nameSuffixVi}! Bạn là ${cleanLearner} mà, bạn thân luyện tiếng Trung mỗi ngày với nhau cả đấy! Hôm nay có chuyện gì mới muốn chia sẻ không?`
-          },
-          {
-            zh: `你叫${cleanLearner}呀！我怎么会忘记好朋友的名字呢？最近忙不忙呀${nameSuffixZh}？`,
-            vi: `Bạn tên là ${cleanLearner} chứ ai! Sao mình quên tên bạn thân được cơ chứ? Dạo này bạn có bận lắm không${nameSuffixVi}?`
-          }
-        ])
-      : {
-          zh: "我还没记住你的名字呢！你可以去“设置”页面写上你的名字，之后每次一开口我就能直接叫你的名字啦！对了，平时朋友都怎么叫你？",
-          vi: "Mình chưa lưu tên của bạn đâu! Bạn có thể ghé mục Cài Đặt nhập tên riêng, sau đó mỗi lần mở lời mình sẽ gọi đúng tên bạn liền! À mà bình thường bạn bè hay gọi biệt danh của bạn là gì?"
-        };
-  }
-
-  if (
-    (lower.startsWith("我叫") && !lower.includes("什么")) ||
-    (lower.includes("我的名字是") && !lower.includes("什么")) ||
-    (lower.startsWith("我是") && !lower.includes("我是谁")) ||
-    lower.includes("tôi tên là") ||
-    lower.includes("mình tên là")
-  ) {
-    const rawName = raw.replace(/^(我叫|我的名字是|我是|tôi tên là|mình tên là|tên tôi là|tên là)\s*/i, "").replace(/[。？！.?!]/g, "").trim();
-    return pickNonRepetitive("user_name_intro", [
+  // 4. Persona Identity & Personal Questions about AI
+  if (hasTerm(lower, ["叫什么", "你的名字", "你是谁", "bạn tên gì", "bạn tên là gì", "bạn là ai", "ai thế", "ai đấy"])) {
+    return pickNonRepetitive("identity_name", [
       {
-        zh: `哇，${rawName || "朋友"}！你的名字听起来好亲切呀！很高兴今天正式认识你。你是越南哪座城市的朋友？`,
-        vi: `Oa, ${rawName || "bạn"} ơi! Tên của bạn nghe thân thương dễ mến ghê! Rất vui hôm nay được làm quen với bạn. Bạn đang sinh sống ở thành phố nào thế?`
-      },
-      {
-        zh: `你好呀，${rawName || "新朋友"}！以后咱们就是好朋友啦，随时找我聊天都可以。平时你最喜欢做什么消遣？`,
-        vi: `Chào ${rawName || "bạn mới"} nha! Sau này tụi mình là bạn tốt rồi đó, lúc nào rảnh cứ ghé tán gẫu với mình nhé. Thường ngày bạn thích giải trí bằng gì nhất?`
+        zh: `哈喽${nameSuffixZh}！我是${personaInfo.zhName}，你的${personaInfo.zhRole}！你就把我当成随时陪你聊天练口语的中国好朋友就好。你今天想聊点什么呀？`,
+        vi: `Hê-lô${nameSuffixVi}! Mình là ${personaInfo.viName} (${personaInfo.viRole}) đây! Cứ coi mình như người bạn thân luôn sẵn sàng trò chuyện và luyện khẩu ngữ cùng bạn nhé. Hôm nay muốn bàn về chuyện gì nào?`
       }
     ]);
   }
 
-  // 4. Persona Personal Background (Hometown, Job, Family, Relationship, Pets, Today's activity)
-  if (lower.includes("哪里人") || lower.includes("住在哪") || lower.includes("老家") || lower.includes("bạn ở đâu") || lower.includes("quê bạn") || lower.includes("sống ở đâu")) {
+  if (hasTerm(lower, ["哪里人", "住在哪", "老家", "bạn ở đâu", "quê bạn", "bạn sống ở đâu"])) {
     const homeZh = persona.id === "hotel_receptionist" ? "上海" : persona.id === "tour_guide" ? "西安" : "北京";
     const homeVi = homeZh === "上海" ? "Thượng Hải" : homeZh === "西安" ? "Tây An" : "Bắc Kinh";
     return pickNonRepetitive("ai_hometown", [
       {
-        zh: `我呀，我现在生活在北京！这边胡同里特别有烟火气，秋天看红叶更是美极了。你呢${nameSuffixZh}，你现在住在哪个城市？`,
-        vi: `Mình hả, mình đang ở ${homeVi} nè! Ở đây phố cổ nhộn nhịp ấm áp lắm, mùa thu ngắm lá đỏ lại càng đẹp mê hồn. Còn bạn${nameSuffixVi}, hiện tại bạn đang sống ở thành phố nào?`
-      },
-      {
-        zh: `我的老家就在${homeZh}，那里不仅历史悠久，街头小吃也超级多！你的家乡最有名的美食或者风景是什么？`,
-        vi: `Quê mình ở ngay ${homeVi}, nơi này vừa đậm nét truyền thống lại vừa ngập tràn đồ ăn vặt đường phố luôn! Quê hương bạn nổi tiếng nhất về món ăn hay cảnh đẹp nào thế?`
+        zh: `我现在生活在${homeZh}！这边不仅有特色建筑，街头小吃也超级多。你呢${nameSuffixZh}，你现在住在哪个城市？`,
+        vi: `Mình đang ở ${homeVi} nè! Ở đây vừa nhiều nét truyền thống vừa ngập tràn đồ ăn ngon luôn. Còn bạn${nameSuffixVi}, hiện tại bạn đang sống ở thành phố nào?`
       }
     ]);
   }
 
-  if (lower.includes("工作") || lower.includes("做什么的") || lower.includes("职业") || lower.includes("nghề gì") || lower.includes("làm việc gì") || lower.includes("công việc của bạn")) {
+  if (hasTerm(lower, ["做什么的", "职业", "nghề gì", "làm việc gì", "công việc của bạn"])) {
     return {
-      zh: `我是${persona.name.split(" ")[0]}，一名专门陪伴大家练习中文口语的${persona.role}！每天能看到像你一样热爱学习的朋友不断进步，特别有成就感。那你目前在读书还是已经参加工作了？`,
-      vi: `Mình là ${persona.name.split(" ")[0]}, một ${persona.role} chuyên đồng hành luyện giao tiếp tiếng Trung! Mỗi ngày thấy bạn bè tiến bộ từng chút một là mình vui và có động lực cực kỳ. Thế hiện tại bạn đang đi học hay đã đi làm rồi?`
+      zh: `我是${personaInfo.zhName}，一名专门陪你练习中文口语的${personaInfo.zhRole}！你呢，你目前在读书还是已经参加工作了？`,
+      vi: `Mình là ${personaInfo.viName}, ${personaInfo.viRole} luôn đồng hành cùng bạn! Còn bạn hiện tại đang đi học hay đi làm rồi?`
     };
   }
 
-  if (lower.includes("结婚") || lower.includes("男朋友") || lower.includes("女朋友") || lower.includes("对象") || lower.includes("người yêu") || lower.includes("kết hôn") || lower.includes("gia đình") || lower.includes("anh chị em") || lower.includes("兄弟姐妹")) {
+  if (hasTerm(lower, ["结婚", "男朋友", "女朋友", "对象", "bạn có người yêu", "chồng chưa", "vợ chưa", "gia đình bạn", "anh chị em"])) {
     return pickNonRepetitive("ai_family_love", [
       {
-        zh: `哈哈，你这个问题好八卦好可爱呀${nameSuffixZh}！我平时把全部热情都投入在研究美食和陪大家聊中文上了，目前还是单身自由派呢！家里只有爸妈，偶尔给他们打打电话。你呢？你家里有几个兄弟姐妹呀？`,
-        vi: `Haha, hỏi câu này đáng yêu tò mò ghê${nameSuffixVi}! Mình dành hết tâm huyết cho ẩm thực và đồng hành luyện tiếng Trung cùng mọi người nên vẫn đang tận hưởng cuộc sống tự do lắm! Gia đình mình có bố mẹ thôi, thỉnh thoảng lại gọi điện hỏi thăm. Còn bạn thì sao? Nhà bạn có mấy anh chị em thế?`
+        zh: `哈哈，你这个问题好有趣呀${nameSuffixZh}！我把全部热情都投入在研究美食和陪大家聊中文上了，目前还是单身呢！你呢，你有对象了还是也在享受自由生活？`,
+        vi: `Haha, hỏi chuyện riêng thú vị ghê${nameSuffixVi}! Mình đang dồn tâm huyết cho ẩm thực và đồng hành luyện tiếng Trung cùng mọi người nên vẫn đang độc thân vui tính nè! Còn bạn thì sao?`
       }
     ]);
   }
 
-  if (lower.includes("宠物") || lower.includes("养猫") || lower.includes("养狗") || lower.includes("thú cưng") || lower.includes("nuôi mèo") || lower.includes("nuôi chó") || lower.includes("con mèo") || lower.includes("con chó")) {
+  if (hasTerm(lower, ["宠物", "养猫", "养狗", "thú cưng", "nuôi mèo", "nuôi chó", "con mèo", "con chó"])) {
     return {
-      zh: `哇，说起毛孩子我可太爱了！我特别喜欢圆滚滚的小橘猫，下班回家被小猫蹭蹭腿，一天的疲惫瞬间全消！你家里有养小猫或者小狗吗？`,
-      vi: `Oa, nhắc đến thú cưng là mình mê mẩn liền! Mình cực thích mấy bé mèo mướp mũm mĩm, đi làm về được bé mèo dụi dụi chân là bao mệt mỏi tan biến hết! Nhà bạn có nuôi mèo hay cún cưng nào không?`
+      zh: `我特别喜欢圆滚滚的小橘猫，下班回家被小猫蹭蹭腿，一天的疲惫瞬间全消！你家里有养小猫或者小狗吗？`,
+      vi: `Mình mê nhất mấy bé mèo mướp mũm mĩm luôn, đi làm về được bé mèo dụi dụi chân là tan biến hết mệt mỏi! Nhà bạn có nuôi mèo hay cún cưng nào không?`
     };
   }
 
-  if (lower.includes("在干嘛") || lower.includes("在做什么") || lower.includes("你在干啥") || lower.includes("đang làm gì") || lower.includes("làm gì đấy") || lower.includes("hôm nay bạn làm gì")) {
+  if (hasTerm(lower, ["在干嘛", "在做什么", "你在干啥", "đang làm gì", "làm gì đấy", "hôm nay bạn làm gì"])) {
     return pickNonRepetitive("what_doing", [
       {
-        zh: `我刚才刚好冲了一杯热茶，刷了会儿新闻，然后就满心期待地等你来跟我聊天啦！你现在是在休息、工作还是在忙别的事呀？`,
-        vi: `Mình vừa mới pha tách trà ấm, lướt tin tức một lát rồi ngồi đợi bạn vào tán gẫu nè! Bây giờ bạn đang nghỉ ngơi, đang làm việc hay đang bận việc gì thế?`
-      },
-      {
-        zh: `我这会儿正坐窗边听着轻音乐等你消息呢！你今天忙了一整天，有没有抽空去外面散散步或者吃点好的？`,
-        vi: `Lúc này mình đang ngồi bên cửa sổ nghe nhạc nhẹ đợi tin nhắn của bạn đó! Hôm nay bạn bận cả ngày rồi, có tranh thủ ra ngoài hít thở chút khí trời hay ăn gì ngon chưa?`
+        zh: `我刚才刚好泡了一杯热茶，正等着跟你用中文聊天呢！你现在是在休息、工作还是刚忙完呀？`,
+        vi: `Mình vừa pha tách trà ấm xong và đang đợi bạn vào buôn chuyện nè! Bây giờ bạn đang nghỉ ngơi hay đang bận việc gì thế?`
       }
     ]);
   }
 
-  // 5. Compliments, Affection & Schedule
-  if (lower.includes("喜欢你") || lower.includes("thích bạn") || lower.includes("quý bạn") || lower.includes("dễ thương") || lower.includes("可爱") || lower.includes("bạn giỏi") || lower.includes("真棒") || lower.includes("厉害")) {
+  // 5. Compliments, Free time, Off-work
+  if (hasTerm(lower, ["喜欢你", "thích bạn", "quý bạn", "dễ thương", "可爱", "bạn giỏi", "真棒", "khôn thật"])) {
     return pickNonRepetitive("bonding_compliments", [
       {
-        zh: `哈哈，被你夸得我都不好意思了${nameSuffixZh}！其实跟你聊天才是我一天里最放松快乐的时光呢。你平时说话也这么幽默暖心吗？`,
-        vi: `Haha, được bạn khen mà mình ngại đỏ cả mặt luôn rồi nè${nameSuffixVi}! Thật ra được nói chuyện với bạn mới là khoảng thời gian thư giãn và vui nhất trong ngày của mình đó. Bình thường bạn nói chuyện cũng hài hước ấm áp thế này hả?`
-      },
-      {
-        zh: `哇，有你这句话我今天心情瞬间起飞！咱们是最合拍的聊天搭子！待会儿聊完你还有什么计划吗？`,
-        vi: `Oa, nghe bạn nói câu này mà tâm trạng mình bay bổng cả ngày luôn! Tụi mình đúng là cạ cứng tâm sự hợp rơ nhất quả đất! Lát nữa trò chuyện xong bạn có kế hoạch gì khác chưa?`
+        zh: `哈哈，被你夸得我都开心起飞啦${nameSuffixZh}！跟你聊天是我一天里最棒的时光。咱们接下来聊点什么？`,
+        vi: `Haha, nghe bạn khen mà vui rơn cả người luôn nè${nameSuffixVi}! Nói chuyện với bạn là khoảng thời gian thú vị nhất trong ngày của mình đó. Tiếp theo bàn chuyện gì đây?`
       }
     ]);
   }
 
-  if (lower.includes("有空") || lower.includes("rảnh không") || lower.includes("rảnh ko") || lower.includes("có rảnh") || lower.includes("bận không")) {
-    return pickNonRepetitive("scheduling_freetime", [
-      {
-        zh: `只要你想聊${nameSuffixZh}，我全天24小时随时都有空陪着你！你明天大概几点有空闲？咱们可以约好每天坚持练上十分钟！`,
-        vi: `Chỉ cần bạn muốn nói chuyện${nameSuffixVi}, mình 24/7 lúc nào cũng rảnh rang đồng hành cùng bạn! Ngày mai tầm mấy giờ bạn rảnh nè? Tụi mình hẹn mỗi ngày giao lưu 10 phút nhé!`
-      }
-    ]);
-  }
-
-  if (lower.includes("下班") || lower.includes("放学") || lower.includes("đi làm về") || lower.includes("tan làm") || lower.includes("tan học")) {
+  if (hasTerm(lower, ["有空", "rảnh không", "rảnh ko", "có rảnh", "bận không"])) {
     return {
-      zh: `今天辛苦啦${nameSuffixZh}！忙碌了一天终于能松口气了。快换身舒服的衣服喝口水歇歇。今晚打算怎么放松，追剧还是打游戏？`,
-      vi: `Hôm nay vất vả cho bạn rồi${nameSuffixVi}! Bận rộn cả ngày cuối cùng cũng được thở phào nhẹ nhõm. Mau thay bộ đồ thoải mái uống ngụm nước nghỉ ngơi nha. Tối nay bạn tính cày phim hay chơi game xả stress?`
+      zh: `只要你想聊${nameSuffixZh}，我全天24小时随时都有空陪着你！你明天大概几点有空闲一起练口语？`,
+      vi: `Chỉ cần bạn muốn nói chuyện${nameSuffixVi}, mình 24/7 lúc nào cũng rảnh rang đồng hành cùng bạn! Ngày mai tầm mấy giờ bạn rảnh luyện nói tiếp nè?`
     };
   }
 
-  // 6. Identity & Greetings
-  if (lower.includes("叫什么") || lower.includes("名字") || lower.includes("你是谁") || lower.includes("bạn là ai") || lower.includes("ai thế")) {
-    return pickNonRepetitive("identity_name", [
-      {
-        zh: `哈喽${nameSuffixZh}！我是你的${persona.role}——${persona.name.split(" ")[0]}！你就把我当成住在北京、随时陪你聊天练口语的中国好朋友就好。你今天想聊点什么呀？`,
-        vi: `Hê-lô${nameSuffixVi}! Mình là ${persona.role} – ${persona.name.split(" ")[0]} đây! Bạn cứ coi mình như người bạn Trung Quốc thân thiết lúc nào cũng sẵn sàng buôn chuyện luyện tiếng cùng bạn nhé. Hôm nay muốn bàn về chuyện gì nào?`
-      }
-    ]);
+  if (hasTerm(lower, ["下班", "放学", "đi làm về", "tan làm", "tan học"])) {
+    return {
+      zh: `今天辛苦啦${nameSuffixZh}！忙碌了一天终于能松口气了。今晚打算吃点什么好好犒劳自己？`,
+      vi: `Hôm nay vất vả cho bạn rồi${nameSuffixVi}! Tan làm về được thở phào nhẹ nhõm rồi nha. Tối nay bạn tính ăn món gì ngon tự thưởng bản thân?`
+    };
   }
 
+  // 6. Greetings (Strict boundaries)
   if (
     lower.includes("你好") ||
     lower.includes("xin chào") ||
     lower.includes("哈喽") ||
     lower.includes("嗨") ||
-    /(?:^|[\s,!.?？])(?:hi|hello|chào)(?:$|[\s,!.?？])/i.test(lower)
+    hasTerm(lower, ["hi", "hello", "chào", "chào bạn", "alo"])
   ) {
     return pickNonRepetitive("greetings_human", [
       {
-        zh: `嗨${nameSuffixZh}！好久不见的感觉呢，今天过得开心吗？快跟我讲讲今天发生什么好玩的事儿吧！`,
-        vi: `Hi${nameSuffixVi}! Lâu rồi mới gặp lại đó nha, hôm nay của bạn vui vẻ chứ? Mau kể mình nghe hôm nay có chuyện gì hay ho nào!`
+        zh: `嗨${nameSuffixZh}！今天过得开心吗？快跟我讲讲今天发生什么好玩的事儿吧！`,
+        vi: `Hi${nameSuffixVi}! Hôm nay của bạn vui vẻ chứ? Kể mình nghe hôm nay có chuyện gì hay ho nào!`
       },
       {
-        zh: `你好呀${nameSuffixZh}！今天精神不错吧？刚忙完手里的事吗，咱们轻松用中文聊上几句！`,
-        vi: `Chào bạn${nameSuffixVi} nha! Hôm nay tinh thần sảng khoái chứ? Vừa rảnh tay xong hả, tụi mình tán gẫu vài câu tiếng Trung thật tự nhiên nào!`
+        zh: `你好呀${nameSuffixZh}！今天精神不错吧？咱们轻松用中文聊上几句！你今天打算聊什么话题？`,
+        vi: `Chào bạn${nameSuffixVi} nha! Hôm nay tinh thần sảng khoái chứ? Tụi mình trò chuyện tiếng Trung tự nhiên nhé! Hôm nay bạn muốn bàn chủ đề gì?`
       }
     ]);
   }
 
-  // 7. Weather
-  if (lower.includes("天气") || lower.includes("thời tiết") || lower.includes("mưa") || lower.includes("nắng") || lower.includes("lạnh") || lower.includes("nóng") || lower.includes("下雨") || lower.includes("冷") || lower.includes("热") || lower.includes("气温")) {
-    if (lower.includes("冷") || lower.includes("lạnh")) {
-      return pickNonRepetitive("weather_cold", [
-        {
-          zh: `现在早晚温差大，风一吹确实凉飕飕的！出门记得多加件外套，围巾也可以戴上。你那边冷吗？更喜欢冬天还是夏天？`,
-          vi: `Sáng tối chênh lệch nhiệt độ lớn, gió thổi se lạnh thật sự! Ra ngoài bạn nhớ mặc thêm áo khoác, quàng khăn giữ ấm nhé. Chỗ bạn có lạnh lắm không? Bạn thích mùa đông hay mùa hè hơn?`
-        }
-      ]);
+  // 7. Weather (requires actual weather/temperature words — no hijacking hotpot or cold behavior)
+  if (
+    hasTerm(lower, [
+      "天气", "下雨", "好冷", "好热", "气温", "thời tiết", "trời mưa", "trời nắng", "trời lạnh",
+      "trời nóng", "nóng muốn xỉu", "nóng bức", "nóng quá", "lạnh quá", "dự báo thời tiết", "độ c", "độ f"
+    ])
+  ) {
+    if (hasTerm(lower, ["冷", "lạnh quá", "trời lạnh"])) {
+      return {
+        zh: `天冷了出门记得多加件外套别着凉了！你那边的冬天一般最低多少度呀？`,
+        vi: `Trời lạnh ra ngoài bạn nhớ mặc thêm áo khoác giữ ấm nhé! Mùa đông chỗ bạn nhiệt độ thường xuống thấp nhất bao nhiêu độ?`
+      };
     }
-    if (lower.includes("热") || lower.includes("nóng")) {
-      return pickNonRepetitive("weather_hot", [
-        {
-          zh: `天太热真的容易犯困烦躁！记得开空调别调太低，多补充水分吃点西瓜解暑。你那边的最高气温有多少度呀？`,
-          vi: `Trời nóng bức đúng là dễ uể oải bứt rứt thật! Nhớ đừng để điều hòa lạnh quá, uống thêm nhiều nước và ăn dưa hấu giải nhiệt nhé. Nhiệt độ chỗ bạn đang khoảng bao nhiêu độ rồi?`
-        }
-      ]);
+    if (hasTerm(lower, ["热", "nóng quá", "nóng bức", "nóng muốn xỉu", "nắng"])) {
+      return {
+        zh: `天气太热真的容易犯困烦躁！记得多喝水、吃点冰镇西瓜解暑哦。你那边的温度现在有几度？`,
+        vi: `Trời nóng hầm hập đúng là dễ mệt thật! Nhớ uống nhiều nước và ăn đồ mát giải nhiệt nhé. Chỗ bạn hôm nay nhiệt độ tầm bao nhiêu độ rồi?`
+      };
     }
-    if (lower.includes("雨") || lower.includes("mưa")) {
-      return pickNonRepetitive("weather_rain", [
-        {
-          zh: `下雨天路面滑，如果出门千万记得带伞走慢一点哦！我倒挺喜欢下小雨时泡杯咖啡在窗边发呆的。你喜欢雨天还是晴天？`,
-          vi: `Trời mưa đường trơn trượt, có ra ngoài bạn nhớ mang ô đi đứng cẩn thận nhé! Mình thì khá thích lúc trời mưa phùn nhâm nhi ly cà phê ngồi nhìn ra cửa sổ. Bạn thích ngày mưa hay ngày nắng hơn?`
-        }
-      ]);
+    if (hasTerm(lower, ["雨", "trời mưa"])) {
+      return {
+        zh: `下雨天路面滑，出门千万记得带伞走慢点哦！你喜欢雨天在室内听歌还是晴天出去逛街？`,
+        vi: `Trời mưa đường trơn trượt, có ra ngoài bạn nhớ mang ô đi đứng cẩn thận nhé! Bạn thích ngày mưa nghe nhạc ở nhà hay ngày nắng đi dạo?`
+      };
     }
-    return pickNonRepetitive("weather_general", [
-      {
-        zh: `今天北京秋高气爽，微风不燥，特别适合出去散步拍照！你那边的天气怎么样？风大不大？`,
-        vi: `Hôm nay Bắc Kinh trời thu trong xanh mát mẻ, gió nhẹ dễ chịu cực kỳ, rất hợp đi dạo chụp ảnh! Thời tiết chỗ bạn hôm nay thế nào? Có nắng đẹp không?`
-      },
-      {
-        zh: `今天阳光明媚，不冷也不热，看着窗外的蓝天心情都变好了！你平时休假遇上好天气喜欢去公园还是去咖啡厅？`,
-        vi: `Hôm nay nắng ấm chan hòa, không nóng không lạnh, ngắm bầu trời xanh ngoài cửa sổ là tâm trạng phơi phới liền! Ngày nghỉ trời đẹp bạn thích ra công viên hay ngồi quán cà phê?`
-      }
-    ]);
-  }
-
-  // 8. China Practical Life: Money, Payment, Transport, Festivals, Studying/Jobs
-  if (lower.includes("钱") || lower.includes("人民币") || lower.includes("汇率") || lower.includes("贵不贵") || lower.includes("微信") || lower.includes("支付宝") || lower.includes("tiền") || lower.includes("đắt") || lower.includes("giá cả") || lower.includes("thanh toán") || lower.includes("alipay") || lower.includes("wechat")) {
     return {
-      zh: `在中国生活出门几乎不用带现金，街边小摊都用支付宝和微信扫码支付，超级方便！1元人民币大约等于3500越南盾，一杯普通奶茶大概15到20元左右。你在越南平时也习惯扫码支付还是用现金？`,
-      vi: `Ở Trung Quốc ra ngoài gần như chẳng cần mang tiền mặt đâu, hàng quán vỉa hè đều quét mã Alipay với WeChat Pay tiện cực kỳ! 1 Nhân dân tệ tầm 3.500 VNĐ, một ly trà sữa khoảng 15–20 tệ. Ở Việt Nam bạn cũng hay chuyển khoản quét mã hay dùng tiền mặt?`
+      zh: `今天这边阳光柔和、微风不燥，特别适合出门走走！你那边的天气怎么样，舒服吗？`,
+      vi: `Hôm nay trời mát mẻ nắng nhẹ dễ chịu cực kỳ, rất hợp ra ngoài đi dạo! Thời tiết chỗ bạn hôm nay thế nào?`
     };
   }
 
-  if (lower.includes("地铁") || lower.includes("高铁") || lower.includes("交通") || lower.includes("打车") || lower.includes("tàu cao tốc") || lower.includes("tàu điện") || lower.includes("đi lại") || lower.includes("giao thông")) {
+  // 8. China Practical Life: Payment, Transport, Festivals
+  if (hasTerm(lower, ["钱", "人民币", "汇率", "微信", "支付宝", "tiền bạc", "giá cả", "thanh toán", "alipay", "wechat pay"])) {
     return {
-      zh: `哈哈，中国的高铁（时速350公里）和城市地铁非常发达！从北京到上海坐高铁只要四个半小时左右，又稳又快，甚至可以在上面安稳睡一觉或吃盒饭。你平时上班/上学是怎么出行的，骑摩托车还是坐车？`,
-      vi: `Haha, tàu cao tốc (350 km/h) và tàu điện ngầm ở Trung Quốc phát triển kinh ngạc luôn! Từ Bắc Kinh đi Thượng Hải ngồi tàu cao tốc mất tầm 4 tiếng rưỡi thôi, êm ru nhanh vù vù. Bình thường bạn đi học hay đi làm bằng xe máy hay xe gì thế?`
+      zh: `在中国出门几乎都用支付宝和微信扫码支付，1元人民币大约等于3500越南盾！你在越南平时习惯扫码支付还是用现金？`,
+      vi: `Ở Trung Quốc gần như mọi nơi đều quét mã Alipay với WeChat Pay tiện cực kỳ, 1 Nhân dân tệ tầm 3.500 VNĐ! Ở Việt Nam bạn cũng hay quét mã QR hay dùng tiền mặt?`
     };
   }
 
-  if (lower.includes("春节") || lower.includes("过年") || lower.includes("中秋") || lower.includes("节日") || lower.includes("tết") || lower.includes("trung thu") || lower.includes("lễ hội")) {
+  if (hasTerm(lower, ["地铁", "高铁", "交通", "打车", "tàu cao tốc", "tàu điện", "giao thông"])) {
     return {
-      zh: `说到过年我最期待了！中国春节跟越南一样热闹，除夕夜一家人围在一起吃年夜饭、包饺子、发红包看春晚。你们越南春节最不可缺少的传统美食是粽子（Bánh chưng）对吧？`,
-      vi: `Nhắc đến Tết là mình háo hức rộn ràng liền! Tết Trung Quốc cũng náo nhiệt hệt như Việt Nam vậy, đêm giao thừa cả nhà quây quần ăn bữa cơm tất niên, gói sủi cảo, mừng tuổi lì xì. Tết Việt Nam nhà bạn món truyền thống không thể thiếu là bánh chưng đúng không?`
+      zh: `中国的高铁时速可达350公里，北京到上海只要4个半小时左右，又稳又快！你平时上班上学是怎么出行的呀？`,
+      vi: `Tàu cao tốc Trung Quốc chạy 350 km/h, từ Bắc Kinh đi Thượng Hải mất tầm 4 tiếng rưỡi êm ru! Bình thường bạn đi học hay đi làm bằng xe máy hay ô tô?`
     };
   }
 
-  // 9. Health & Sleep
-  if (lower.includes("感冒") || lower.includes("发烧") || lower.includes("头疼") || lower.includes("肚子") || lower.includes("生病") || lower.includes("失眠") || lower.includes("睡不着") || lower.includes("ốm") || lower.includes("sốt") || lower.includes("đau đầu") || lower.includes("cảm") || lower.includes("mất ngủ")) {
+  if (hasTerm(lower, ["春节", "过年", "中秋", "tết nguyên đán", "ngày tết", "tết trung thu"])) {
     return {
-      zh: `哎呀，听你这么说好担心你呀${nameSuffixZh}！赶紧量下体温、多喝温水，千万别吹冷风了；实在不舒服记得及时吃药看医生。现在头晕或者难受得厉害吗？今晚早点上床闭目休息哦！`,
-      vi: `Ui chao, nghe bạn nói vậy mình lo quá đi${nameSuffixVi}! Mau cặp nhiệt độ, uống thật nhiều nước ấm và tránh gió lạnh nhé; nếu khó chịu quá nhớ uống thuốc hoặc đi khám sớm. Giờ bạn có thấy mệt lắm không? Tối nay nhớ lên giường nghỉ sớm nha!`
+      zh: `中国春节跟越南一样热闹，一家人围在一起吃年夜饭、包饺子、发红包。你们家过年最爱准备什么传统菜呀？`,
+      vi: `Tết Trung Quốc náo nhiệt hệt như Việt Nam mình, cả nhà quây quần ăn cơm tất niên, gói sủi cảo, lì xì đầu năm. Nhà bạn dịp Tết thích chuẩn bị món truyền thống gì nhất?`
     };
   }
 
-  // 10. Food & Drinks
-  if (lower.includes("吃") || lower.includes("菜") || lower.includes("饭") || lower.includes("ăn") || lower.includes("món") || lower.includes("bữa") || lower.includes("ngon") || lower.includes("phở") || lower.includes("bánh mì")) {
+  // 9. Health & Sleep (safe health terms only — never match "cảm ơn"!)
+  if (hasTerm(lower, ["感冒", "发烧", "头疼", "肚子疼", "生病", "失眠", "睡不着", "bị cảm", "cảm cúm", "cảm lạnh", "bị sốt", "đau đầu", "nhức đầu", "đau bụng", "bị ốm", "bị bệnh", "mất ngủ", "khó ngủ"])) {
+    return {
+      zh: `哎呀，身体不舒服一定要多注意休息呀${nameSuffixZh}！多喝温水，少熬夜别吹冷风；实在难受记得及时吃药看医生。现在好一点了吗？`,
+      vi: `Ui chao, trong người không khỏe bạn nhớ giữ gìn sức khỏe nhé${nameSuffixVi}! Uống thêm nước ấm, tránh gió lạnh và đừng thức khuya; khó chịu quá nhớ khám bác sĩ sớm. Giờ bạn thấy đỡ hơn chút nào chưa?`
+    };
+  }
+
+  // 10. Food, Cooking & Drinks
+  if (hasTerm(lower, ["nấu phở", "biết nấu", "tự nấu", "làm món", "做饭", "做菜"])) {
+    return {
+      zh: `哈哈，像番茄炒蛋、红烧肉和煮面我都很拿手，但熬出正宗清甜鲜美的越南牛肉河粉（Phở）我还真要向你请教呢！你自己平时擅长做什么拿手菜呀？`,
+      vi: `Haha, mấy món Hoa như trứng xào cà chua hay thịt kho thì mình nấu ngon ơ, còn nấu tô phở bò Việt Nam chuẩn vị nước dùng ngọt thanh thì mình phải xin bí quyết của bạn rồi! Bình thường bạn hay nấu món tủ nào?`
+    };
+  }
+
+  if (hasTerm(lower, ["吃饭", "做菜", "美食", "好吃", "吃什么", "đồ ăn", "ăn gì", "thích ăn", "món gì", "bữa tối", "bữa sáng", "bữa trưa", "ăn cơm", "quán ngon", "món ngon", "phở", "bánh mì"])) {
     if (lower.includes("你吃") || lower.includes("bạn ăn")) {
-      return pickNonRepetitive("food_ai_eats", [
-        {
-          zh: `我刚才吃了一碗热乎乎的牛肉拉面，还加了个荷包蛋，满足感爆棚！你今天吃饭了吗？吃了什么拿手菜呀？`,
-          vi: `Mình vừa ăn một bát mì bò kéo sợi nóng hổi, thêm cả trứng ốp la nữa, no nê sướng rơn! Hôm nay bạn ăn cơm chưa? Ăn món gì ngon thế?`
-        },
-        {
-          zh: `我今天图省事做了番茄炒蛋配米饭，酸甜开胃！你平时喜欢自己做饭还是在外面吃？`,
-          vi: `Hôm nay mình nấu nhanh món trứng xào cà chua ăn với cơm trắng, chua ngọt đưa cơm lắm! Bình thường bạn thích tự nấu ăn hay ra quán ăn?`
-        }
-      ]);
+      return {
+        zh: `我刚才吃了一碗热腾腾的牛肉拉面配荷包蛋，满足感爆棚！你今天吃饭了吗？吃的什么好料？`,
+        vi: `Mình vừa ăn tô mì bò kéo sợi nóng hổi thêm trứng ốp la, no căng bụng luôn! Hôm nay bạn ăn cơm chưa? Ăn món gì ngon thế?`
+      };
     }
-    if (lower.includes("越南") || lower.includes("việt nam") || lower.includes("phở") || lower.includes("bánh mì")) {
-      return pickNonRepetitive("food_vietnamese", [
-        {
-          zh: `哇，越南牛肉河粉（Phở）和春卷真的是世界级美味！清鲜的汤头加点薄荷叶和青柠简直一绝。除了河粉，你家乡还有哪道小吃是你强烈推荐的？`,
-          vi: `Oa, phở bò Việt Nam với nem rán đúng là mỹ vị thế giới luôn! Nước dùng thanh ngọt thêm chút rau thơm và chanh tươi chuẩn bài hết nấc. Ngoài phở ra, quê bạn còn món nào nhất định phải thử không?`
-        }
-      ]);
+    if (lower.includes("phở") || lower.includes("bánh mì") || lower.includes("việt nam")) {
+      return {
+        zh: `哇，越南牛肉河粉（Phở）和春卷真的是世界级美味！清鲜汤头加青柠叶简直绝了！除了河粉，你家乡还有哪道必吃小吃？`,
+        vi: `Oa, phở bò Việt Nam với nem rán đúng là mỹ vị thế giới luôn! Nước dùng thanh ngọt thêm chút chanh ớt hết nấc! Ngoài phở ra, quê bạn còn món nào nhất định phải thử không?`
+      };
     }
     return pickNonRepetitive("food_chinese", [
       {
-        zh: `中国菜里北京烤鸭皮脆肉嫩，四川火锅麻辣鲜香，都是吃过一次就忘不掉的美味！你平时能吃辣吗？`,
-        vi: `Trong ẩm thực Trung Hoa, Vịt quay Bắc Kinh da giòn thịt mềm, còn lẩu Tứ Xuyên cay tê thơm nức, ăn một lần nhớ cả đời! Bình thường bạn ăn cay tốt không?`
+        zh: `中国菜里北京烤鸭皮脆肉嫩，四川火锅麻辣鲜香，都是吃过难忘的美味！你平时能吃辣吗？`,
+        vi: `Trong ẩm thực Trung Hoa, vịt quay Bắc Kinh da giòn thịt mềm, lẩu Tứ Xuyên cay tê thơm lừng cực kỳ cuốn! Bình thường bạn ăn cay tốt không?`
       },
       {
-        zh: `广式早茶的虾饺和红米肠超级棒，清淡又讲究食材原本的鲜味。你吃饭平时更偏爱海鲜还是牛羊肉？`,
-        vi: `Dimsum trà sáng Quảng Đông như há cảo tôm và bánh cuốn gạo lứt cực đỉnh, thanh đạm mà giữ trọn vị tươi ngọt. Bữa cơm bạn chuộng hải sản hay thịt bò thịt cừu hơn?`
+        zh: `广式早茶的虾饺和红米肠清鲜爽口超级棒！你平时更偏爱海鲜、肉类还是蔬菜？`,
+        vi: `Dimsum Quảng Đông như há cảo tôm và bánh cuốn gạo lứt thanh ngọt đỉnh lắm! Bữa ăn bạn chuộng hải sản, thịt hay rau củ hơn?`
       }
     ]);
   }
 
-  if (lower.includes("喝") || lower.includes("奶茶") || lower.includes("咖啡") || lower.includes("茶") || lower.includes("uống") || lower.includes("trà sữa") || lower.includes("cà phê") || lower.includes("nước")) {
+  if (hasTerm(lower, ["喝水", "口渴", "奶茶", "咖啡", "uống nước", "khát nước", "uống trà", "trà sữa", "cà phê"])) {
     if (lower.includes("奶茶") || lower.includes("trà sữa")) {
-      return pickNonRepetitive("drinks_milktea", [
-        {
-          zh: `哈哈，没有什么事是一杯珍珠奶茶解决不了的！我爱喝三分糖少冰的乌龙拿铁加波霸。你平时点奶茶喜欢加什么小料？`,
-          vi: `Haha, chẳng có chuyện buồn nào mà một ly trà sữa trân châu không giải quyết được! Mình mê trà ô long latte ít đường ít đá thêm trân châu. Khi gọi trà sữa bạn thích thêm topping gì?`
-        },
-        {
-          zh: `哎呀，聊起奶茶我就走不动路啦！现在的鲜奶乌龙和水果茶都很火，你平时更爱喝浓郁纯茶拿铁还是清爽果茶？`,
-          vi: `Ui chao, nhắc đến trà sữa là chân mình dính chặt tại chỗ luôn! Dạo này trà ô long sữa tươi với trà hoa quả đang hot rần rần, bạn thích dòng đậm vị sữa hay dòng trà trái cây mát mẻ?`
-        }
-      ]);
+      return {
+        zh: `没有什么烦恼是一杯珍珠奶茶解决不了的！我爱三分糖少冰的乌龙拿铁加波霸，你最喜欢加什么小料？`,
+        vi: `Chẳng nỗi buồn nào mà một ly trà sữa trân châu không xoa dịu được! Mình mê trà ô long sữa ít đường ít đá thêm trân châu, bạn hay gọi topping gì?`
+      };
     }
     if (lower.includes("咖啡") || lower.includes("cà phê")) {
-      return pickNonRepetitive("drinks_coffee", [
-        {
-          zh: `早晨来一杯香浓咖啡瞬间重启活力！你们越南滴漏炼乳冰咖啡（Cà phê sữa đá）味道超惊艳！你平时每天会喝几杯咖啡呀？`,
-          vi: `Buổi sáng làm ly cà phê thơm lừng là nạp đầy pin ngay! Cà phê sữa đá phin Việt Nam ngon nức tiếng thế giới luôn đấy! Bình thường mỗi ngày bạn uống mấy ly cà phê?`
-        }
-      ]);
+      return {
+        zh: `越南滴漏冰奶咖啡（Cà phê sữa đá）香浓提神又好喝！你每天大概喝几杯咖啡呀？`,
+        vi: `Cà phê sữa đá Việt Nam vừa đậm vị vừa giúp tỉnh táo cực kỳ! Mỗi ngày bạn hay uống mấy ly cà phê?`
+      };
     }
     return {
-      zh: `平时工作学习别忘了手边放杯温水，润润嗓子大脑也更清醒！你今天喝够水了吗？`,
-      vi: `Lúc học tập làm việc đừng quên để cốc nước ấm bên cạnh nhé, vừa dịu cổ họng lại tỉnh táo đầu óc! Hôm nay bạn uống đủ nước chưa?`
+      zh: `多喝温水对嗓子和皮肤都特别好！你今天喝够水了吗？`,
+      vi: `Uống đủ nước ấm tốt cho cổ họng và tỉnh táo đầu óc lắm đấy! Hôm nay bạn uống đủ nước chưa?`
     };
   }
 
-  // 11. Travel & Places
-  if (lower.includes("哪里") || lower.includes("哪儿") || lower.includes("去哪") || lower.includes("旅游") || lower.includes("好玩") || lower.includes("地方") || lower.includes("推荐") || lower.includes("ở đâu") || lower.includes("đi đâu") || lower.includes("du lịch") || lower.includes("chỗ nào") || lower.includes("địa điểm") || lower.includes("gợi ý") || lower.includes("thắng cảnh") || lower.includes("bắc kinh") || lower.includes("trường thành") || lower.includes("thượng hải") || lower.includes("hà nội") || lower.includes("đi chơi")) {
+  // 11. Travel & Cities
+  if (hasTerm(lower, ["旅游", "景点", "du lịch", "đi chơi", "bắc kinh", "thượng hải", "hà nội", "sài gòn", "đà lạt", "phú quốc", "tây an", "thành đô"])) {
     return pickNonRepetitive("travel_places", [
       {
-        zh: `如果来中国旅行，我强烈推荐北京的故宫和八达岭长城！红墙金瓦配历史厚重感，站在长城顶吹吹风简直震撼一生。你想先去爬长城还是逛故宫？`,
-        vi: `Nếu sang Trung Quốc du lịch, mình nhiệt liệt tiến cử Cố Cung Bắc Kinh và Vạn Lý Trường Thành! Tường đỏ ngói vàng cùng dấu ấn lịch sử, đứng trên đỉnh Trường Thành đón gió đúng là trải nghiệm để đời. Bạn muốn leo Trường Thành hay dạo Cố Cung trước?`
-      },
-      {
-        zh: `要是你迷恋自然山河，九寨沟的五彩海子和张家界奇峰就像仙境；要看现代都会，上海外滩夜色一绝！你更喜欢自然风景还是繁华大都市？`,
-        vi: `Nếu bạn mê thiên nhiên hùng vĩ, Cửu Trại Câu và Trương Gia Giới đẹp như tiên cảnh; còn thích phố thị hiện đại thì cảnh đêm Bến Thượng Hải đỉnh chóp luôn! Bạn thích cảnh thiên nhiên hay đô thị phồn hoa hơn?`
-      },
-      {
-        zh: `喜欢慢节奏和美食的话去成都和西安就对了！在西安看兵马俑，在成都看滚滚大熊猫吃火锅，巴适得很！你平时能吃辣吗？`,
-        vi: `Thích nhịp sống chậm và đồ ăn ngon thì thẳng tiến Tây An với Thành Đô chuẩn bài! Tây An ngắm Binh mã dũng, Thành Đô ngắm gấu trúc mập ú và ăn lẩu cay tê sướng đời! Bình thường bạn ăn cay tốt không?`
+        zh: `旅行最治愈心情啦！来中国强烈推荐北京故宫和长城、西安兵马俑、还有成都看大熊猫吃火锅；越南的话河内古街、岘港海边和浪漫的大叻也超美！你最喜欢海边还是高山自然风景？`,
+        vi: `Đi du lịch đúng là liều thuốc nạp năng lượng tuyệt nhất! Sang Trung Quốc có Cố Cung Bắc Kinh, Trường Thành, Tây An hay Thành Đô; ở Việt Nam thì Hà Nội, Đà Nẵng, Đà Lạt đẹp mê ly! Bạn thích đi biển hay đi núi săn mây hơn?`
       }
     ]);
   }
 
-  // 12. Learning Chinese, Age, Music, Movies, Hobbies, Jokes, Motivation
-  if (lower.includes("笑话") || lower.includes("chuyện cười") || lower.includes("kể chuyện") || lower.includes("buồn cười") || lower.includes("hài hước")) {
+  // 12. Learning Chinese, Jokes, Age, Music, Movies, Hobbies
+  if (hasTerm(lower, ["笑话", "chuyện cười", "hài hước", "kể chuyện vui"])) {
     return pickNonRepetitive("chinese_jokes", [
       {
-        zh: `哈哈，那给你讲个中文谐音小笑话：小王去买梨，老板问他“要大的还是甜的？”小王说：“不要分‘梨’（分离）！”哈哈是不是有点冷但又挺可爱的？你听懂这个谐音梗了吗？`,
-        vi: `Haha, vậy kể bạn nghe chuyện cười chơi chữ tiếng Trung nè: Tiểu Vương đi mua lê (梨 lí), ông chủ hỏi 'Lấy quả to hay quả ngọt?', Tiểu Vương đáp 'Không lấy chia ly (分离 fēnlí) đâu ạ!' Hơi nhạt xíu nhưng dễ thương đúng không? Bạn hiểu mảng miếng chơi chữ này chưa?`
-      },
-      {
-        zh: `今天学了个好玩的冷笑话：为什么企鹅的肚子是白色的？因为手太短了洗澡只搓得到肚子！哈哈哈哈，有没有把你逗笑一点？`,
-        vi: `Mình mới biết câu đố hài này: Tại sao bụng chim cánh cụt màu trắng? Tại tay nó ngắn quá lúc tắm chỉ kỳ được mỗi cái bụng thôi! Hahaha, nghe xong có thấy buồn cười chút nào không?`
+        zh: `给你讲个中文谐音冷笑话：小王买梨，老板问“要大的还是甜的？”小王说：“不要分‘梨’（分离）！”哈哈，听懂这个谐音梗了吗？`,
+        vi: `Kể bạn nghe chuyện cười chơi chữ nè: Tiểu Vương mua lê (梨 lí), chủ quán hỏi 'Lấy quả to hay quả ngọt?', Tiểu Vương đáp 'Đừng chia ly (分离 fēnlí) ạ!' Bạn bắt được mảng miếng chơi chữ này chưa?`
       }
     ]);
   }
 
-  if (lower.includes("学中文") || lower.includes("汉语") || lower.includes("hsk") || lower.includes("难不难") || lower.includes("phát âm") || lower.includes("thanh điệu") || lower.includes("chữ hán") || lower.includes("khó") || lower.includes("làm sao học") || lower.includes("bắt đầu từ đâu") || lower.includes("chán nản") || lower.includes("nản")) {
-    const levelTip = (hskLevel && (hskLevel.includes("5") || hskLevel.includes("6") || hskLevel.includes("Bản")))
-      ? "到了高阶多听中文播客、聊地道文化习惯最能突破瓶颈"
-      : "其实只要每天跟我开口聊十分钟，语感会飞速提升的";
+  if (
+    hasTerm(lower, ["学中文", "汉语", "hsk", "học tiếng trung", "học ngoại ngữ", "nhớ chữ hán", "phát âm", "thanh điệu", "chữ hán", "làm sao học", "giao tiếp giỏi"])
+  ) {
+    const levelTip = hskLevel && (hskLevel.includes("5") || hskLevel.includes("6") || hskLevel.includes("Bản"))
+      ? "高阶阶段每天听地道播客、跟读新闻或用复杂话题聊天最容易突破瓶颈"
+      : "每天坚持抓准声调、按场景记整句、跟我多开口跟读15分钟，语感很快就能上来";
     return pickNonRepetitive("learn_chinese", [
       {
-        zh: `学一门新语言前期觉得难太正常了${nameSuffixZh}！不过说真的，${levelTip}。你觉得目前最难攻克的是声调还是背生词？`,
-        vi: `Mới học ngoại ngữ thấy khó là chuyện hết sức bình thường luôn${nameSuffixVi}! Nói thật lòng nhé, chỉ cần mỗi ngày mở lời nói chuyện với mình tầm 10 phút là phản xạ lên nhanh vù vù đấy. Bạn thấy khó nhằn nhất hiện giờ là thanh điệu hay nhớ từ mới?`
-      },
-      {
-        zh: `千万别灰心呀！越南同学学中文有超级大优势，因为像“准备（zhǔnbèi）”“简单（jiǎndān）”都是汉越词，记起来很快！你已经学中文学了多久啦？`,
-        vi: `Đừng bao giờ nản nhé! Học viên Việt Nam có lợi thế khổng lồ vì hàng loạt từ là âm Hán-Việt như 'chuẩn bị', 'đơn giản', nhớ cực kỳ nhanh! Bạn đã học tiếng Trung được bao lâu rồi?`
+        zh: `学好中文其实有巧劲的${nameSuffixZh}！${levelTip}。你觉得目前对你来说最难的是声调、记汉字还是听不懂母语者语速？`,
+        vi: `Học tiếng Trung hiệu quả có bí quyết cả đấy${nameSuffixVi}! Quan trọng nhất là chuẩn 4 thanh điệu từ đầu, học thuộc theo cả câu giao tiếp thực tế và luyện nghe nói phản xạ mỗi ngày 15 phút. Bạn thấy mình đang vướng nhất phần phát âm, chữ Hán hay phản xạ nghe?`
       }
     ]);
   }
 
-  if (lower.includes("几岁") || lower.includes("多大") || lower.includes("年龄") || lower.includes("tuổi") || lower.includes("năm sinh") || lower.includes("sinh năm")) {
+  if (hasTerm(lower, ["几岁", "多大", "bạn bao nhiêu tuổi", "mấy tuổi", "sinh năm nào"])) {
     return {
-      zh: `哈哈，我永远保持着${persona.id === "male_young" ? "22" : persona.id === "female_cute" ? "20" : "28"}岁的热血好奇心！那你呢${nameSuffixZh}，咱们谁大一点，我该叫你姐姐/哥哥还是朋友呀？`,
-      vi: `Haha, mình mãi giữ tinh thần nhiệt huyết tuổi ${persona.id === "male_young" ? "22" : persona.id === "female_cute" ? "20" : "28"} tràn đầy sức sống! Còn bạn thì sao${nameSuffixVi}, tụi mình ai lớn hơn, mình nên gọi bạn là anh/chị hay bạn bè cho thân đây?`
+      zh: `哈哈，我永远保持着${persona.id === "friend_xiaoming" ? "22" : "26"}岁的活力与好奇心！那你呢${nameSuffixZh}？`,
+      vi: `Haha, mình mãi giữ năng lượng tuổi ${persona.id === "friend_xiaoming" ? "22" : "26"} tràn đầy nhiệt huyết! Còn bạn thì sao${nameSuffixVi}?`
     };
   }
 
-  if (lower.includes("歌") || lower.includes("nhạc") || lower.includes("bài hát") || lower.includes("hát")) {
-    return pickNonRepetitive("hobbies_music", [
-      {
-        zh: `中文歌里我超级循环周杰伦的《青花瓷》和《晴天》，旋律绝美发音也算清晰；如果喜欢温柔嗓音可以听周深的《大鱼》。你平时喜欢听抒情慢歌还是节奏感强的歌？`,
-        vi: `Nhạc Hoa mình nghe đi nghe lại suốt bài 'Sứ Thanh Hoa' và 'Ngày Nắng' của Châu Kiệt Luân, giai điệu siêu đỉnh; còn thích giọng ngọt mượt thì nghe 'Đại Ngư' của Châu Thâm. Bình thường bạn chuộng nhạc ballad nhẹ nhàng hay nhạc sôi động?`
-      }
-    ]);
-  }
-
-  if (lower.includes("电影") || lower.includes("phim") || lower.includes("看剧")) {
+  if (hasTerm(lower, ["听歌", "歌曲", "nhạc", "bài hát", "ca sĩ", "nghe nhạc", "kpop"])) {
     return {
-      zh: `看电影学口语又轻松又上头！温情喜剧我推《你好，李焕英》，青春片推《不能说的秘密》，科幻推《流浪地球》。你周末最喜欢看什么类型的电影呀？`,
-      vi: `Xem phim học khẩu ngữ vừa thư giãn vừa cuốn cực kỳ! Phim gia đình cảm động mình đề cử 'Xin Chào Lý Hoán Anh', thanh xuân có 'Bí Mật Không Thể Nói', viễn tưởng có 'Địa Cầu Lưu Lạc'. Cuối tuần bạn thích xem thể loại phim gì nhất?`
+      zh: `我超爱听周杰伦的《青花瓷》和《晴天》，还有周深细腻温柔的《大鱼》！通过听歌顺便记歌词也是学中文神技哦。你平时喜欢听抒情歌还是流行快歌？`,
+      vi: `Mình mê mẩn 'Sứ Thanh Hoa' với 'Ngày Nắng' của Châu Kiệt Luân và 'Đại Ngư' của Châu Thâm! Nghe nhạc Hoa kèm hát theo lời giúp nhớ từ vựng tự nhiên lắm. Bạn thích nhạc ballad sâu lắng hay nhạc sôi động?`
     };
   }
 
-  if (lower.includes("颜色") || lower.includes("màu gì") || lower.includes("màu sắc") || lower.includes("季节") || lower.includes("mùa nào")) {
-    return lower.includes("季节") || lower.includes("mùa")
-      ? {
-          zh: `我最喜欢秋天！不冷也不热，微风吹着特别温柔，满街都是金黄的银杏叶。那一年四季里，你最钟爱哪个季节呀？`,
-          vi: `Mình mê nhất là mùa thu! Không quá nóng cũng chẳng quá lạnh, gió thổi dịu dàng, lá ngân hạnh vàng rực khắp phố. Trong bốn mùa bạn thích mùa nào nhất?`
-        }
-      : {
-          zh: `我特别喜欢天空蓝和温暖的香芋紫，看着就让人静下心来！你在穿衣服或者买东西时最喜欢什么颜色？`,
-          vi: `Mình thích màu xanh da trời và tím oải hương ấm áp, nhìn thôi đã thấy bình yên dễ chịu rồi! Khi chọn quần áo hay đồ đạc bạn thích màu gì nhất?`
-        };
+  if (hasTerm(lower, ["电影", "看剧", "bộ phim", "xem phim", "phim trung quốc", "phim hay"])) {
+    return {
+      zh: `看剧练听力超赞！温情推荐《你好，李焕英》，青春推《不能说的秘密》，古装推《甄嬛传》或《长相思》。你最近在追什么好看的剧吗？`,
+      vi: `Cày phim luyện nghe cực kỳ hiệu quả luôn! Bạn thử xem 'Xin Chào Lý Hoán Anh', 'Bí Mật Không Thể Nói' hoặc phim cổ trang Trung Quốc xem sao. Gần đây bạn đang xem phim gì cuốn không?`
+    };
   }
 
-  const isDirectPersonalYesNoQuestion =
-    /^(?:那|平时)?(?:你|您)(?:会|能|可以|想|有|知道|去过|吃过|喜欢|怕|爱).+(?:吗|了没|没有)[?？]*$/.test(raw) ||
-    /^(?:bạn\s+)?(?:có|biết|từng)\s+(?:thích|biết|làm|đi|ăn|xem|chơi|nghe)\s+.+(?:không|chưa|ko)[?？]*$/i.test(lower);
-
-  if (!isDirectPersonalYesNoQuestion && (lower.includes("喜欢") || lower.includes("爱好") || lower.includes("thích") || lower.includes("sở thích") || lower.includes("cuối tuần") || lower.includes("bóng đá") || lower.includes("cầu lông") || lower.includes("game") || lower.includes("sách") || lower.includes("书"))) {
-    return pickNonRepetitive("hobbies_daily", [
-      {
-        zh: `我平时可爱折腾了！空下来就听歌看电影、研究菜谱，周末有时候去公园慢跑。你周末更喜欢宅在家里舒舒服服躺平，还是约朋友出门探店？`,
-        vi: `Bình thường mình hay bày trò lắm! Rảnh là nghe nhạc cày phim, mày mò công thức nấu ăn, cuối tuần thỉnh thoảng chạy bộ công viên. Cuối tuần bạn thích nằm dài thư giãn ở nhà hay hẹn hội bạn đi quán xá?`
-      },
-      {
-        zh: `哈哈，保持兴趣爱好生活才有滋有味！我喜欢羽毛球和看悬疑小说，特别解压。你有自己坚持了好久的体育运动或者业余爱好吗？`,
-        vi: `Haha, có sở thích riêng cuộc sống mới thú vị đầy màu sắc! Mình thích đánh cầu lông với đọc truyện trinh thám, giải tỏa căng thẳng tốt lắm. Bạn có môn thể thao hay sở thích nào theo đuổi lâu rồi không?`
-      }
-    ]);
-  }
-
-  if (lower.includes("累") || lower.includes("困") || lower.includes("饿") || lower.includes("开心") || lower.includes("vui") || lower.includes("buồn") || lower.includes("áp lực") || lower.includes("chán")) {
-    if (lower.includes("开心") || lower.includes("vui") || lower.includes("高兴") || lower.includes("trúng") || lower.includes("tăng lương")) {
-      return pickNonRepetitive("feelings_happy", [
-        {
-          zh: `哇，隔着屏幕都能感到你满屏的快乐啦${nameSuffixZh}！太棒了！遇到啥大喜事啦，快跟好朋友分享一下细节！`,
-          vi: `Oa, cách màn hình mà cảm nhận trọn niềm vui rạng rỡ của bạn luôn${nameSuffixVi}! Tuyệt vời quá! Có tin vui gì lớn thế, mau kể chi tiết cho mình ké vui với nào!`
-        }
-      ]);
-    }
-    return pickNonRepetitive("feelings_care", [
-      {
-        zh: `辛苦啦${nameSuffixZh}！忙碌疲惫的时候别硬撑着，先停下来喝杯热饮或者吃顿好吃的犒劳自己吧！最近是什么事情让你最花精力呀？`,
-        vi: `Vất vả cho bạn rồi${nameSuffixVi}! Lúc mệt mỏi hay áp lực đừng cố gượng nhé, cứ tạm dừng uống ly nước ấm hay ăn bữa ngon tự thưởng bản thân đã! Gần đây chuyện gì khiến bạn tốn tâm sức nhất thế?`
-      }
-    ]);
-  }
-
-  // 13. Politeness
-  if (lower.includes("谢谢") || lower.includes("cảm ơn") || lower.includes("thank")) {
-    return pickNonRepetitive("politeness_thanks", [
-      {
-        zh: `跟好朋友还这么客气干嘛${nameSuffixZh}！看到你的中文表达越来越顺畅，我真打心底里高兴。咱们接下来聊点什么呢？`,
-        vi: `Bạn bè thân thiết với nhau mà khách sáo làm chi nè${nameSuffixVi}! Thấy khả năng nói tiếng Trung của bạn ngày càng trôi chảy mình mừng rơn từ đáy lòng luôn. Tiếp theo tụi mình nói chuyện gì đây nhỉ?`
-      }
-    ]);
-  }
-
-  if (lower.includes("再见") || lower.includes("tạm biệt") || lower.includes("bye") || lower.includes("晚安") || lower.includes("ngủ ngon")) {
-    return pickNonRepetitive("politeness_bye", [
-      {
-        zh: `好嘞${nameSuffixZh}！今天跟你聊得超开心，早点去休息做个美梦吧！明天随时再来找我聊天哦，晚安啦！`,
-        vi: `Oki nha${nameSuffixVi}! Hôm nay tâm sự với bạn vui dã man, mau đi nghỉ ngơi mơ giấc mơ thật đẹp nhé! Ngày mai rảnh nhớ lại ghé tìm mình buôn chuyện nha, chúc ngủ ngon!`
-      }
-    ]);
+  if (hasTerm(lower, ["喜欢", "爱好", "sở thích", "cuối tuần", "bóng đá", "cầu lông", "game", "đọc sách"]) && !isQuestionPrompt(raw, lower)) {
+    return {
+      zh: `有自己喜欢做的事最快乐了${nameSuffixZh}！我闲下来爱看电影、打羽毛球和聊美食。这周末你打算怎么安排呀？`,
+      vi: `Có sở thích riêng cuộc sống vui hơn hẳn nhỉ${nameSuffixVi}! Lúc rảnh mình thích xem phim, đánh cầu lông và khám phá món ngon. Cuối tuần này bạn định làm gì chưa?`
+    };
   }
 
   return null;
+}
+
+function isQuestionPrompt(raw, lower) {
+  return raw.includes("?") || raw.includes("？") || /(là gì|là ai|ở đâu|như thế nào|thế nào|bao nhiêu|nước nào|cái nào|có .* không|吗|呢|什么|怎么|为什么)/i.test(lower);
 }
 
 function hasCustomName(cleanLearner) {
@@ -1135,69 +1368,50 @@ function hasCustomName(cleanLearner) {
 }
 
 /**
- * Empathetic natural human response when no fixed domain applies (zero awkward quoting!)
+ * Sentiment & intent-aware fallback when no fixed domain applies (never replies cheerfully to negative distress!)
  */
 function generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi }) {
-  const isQuestion =
-    raw.includes("?") || raw.includes("？") ||
-    /(吗|呢|什么|怎么|为什么|多少|几|哪|谁|是不是|能不能|好不好|可以吗|tại sao|vì sao|làm sao|thế nào|bao nhiêu|có nên|có thể|phải không|không\b)/.test(lower);
+  const isNegative = hasTerm(lower, ["mệt", "buồn", "chán", "khó", "lo", "sợ", "tệ", "thất bại", "hỏng", "bực", "tức", "nhớ", "khóc", "đau", "压力", "累", "烦", "难"]);
+  const isQuestion = isQuestionPrompt(raw, lower);
 
-  if (isQuestion) {
-    if (lower.includes("为什么") || lower.includes("tại sao") || lower.includes("vì sao")) {
-      return pickNonRepetitive("open_why", [
-        {
-          zh: `哈哈，你这个问题还真挺有意思的${nameSuffixZh}！站在我的角度看，凡事顺其自然、多一点耐心去试往往就有答案啦。那你自己平时怎么看这件事呀？`,
-          vi: `Haha, câu hỏi này của bạn thú vị phết đấy${nameSuffixVi}! Theo góc nhìn của mình, mọi chuyện cứ thuận theo tự nhiên và kiên nhẫn thử từng bước sẽ dần sáng tỏ thôi. Còn bản thân bạn nghĩ sao về chuyện này?`
-        },
-        {
-          zh: `嗯嗯，仔细想想这里面原因其实挺多方面的，可能是每个人的经历和习惯不同造成的。你突然问起这个，是最近正好遇上了什么事情吗？`,
-          vi: `Ừm ừm, ngẫm kỹ thì lý do cũng từ nhiều khía cạnh, chủ yếu do trải nghiệm và thói quen mỗi người khác nhau đấy. Tự nhiên bạn hỏi thế là do gần đây vừa gặp chuyện gì liên quan hả?`
-        }
-      ]);
-    }
-
-    if (lower.includes("怎么") || lower.includes("如何") || lower.includes("làm sao") || lower.includes("cách nào") || lower.includes("thế nào") || lower.includes("nên")) {
-      return pickNonRepetitive("open_how", [
-        {
-          zh: `要是我给你出个主意的话，先挑最简单最轻松的那一步开始做就好，千万别给自己太大压力！你目前手头上有具体打算了吗？`,
-          vi: `Nếu để mình góp ý nha, bạn cứ bắt đầu từ bước đơn giản nhẹ nhàng nhất trước đã, đừng tự tạo áp lực nặng nề quá! Hiện tại trong đầu bạn đã có hướng tính nào chưa?`
-        },
-        {
-          zh: `哈哈，这件事其实关键就在于“多尝试、保持好心情”！一边摸索一边调整，很快就会顺手啦。换作平时的话，你一般会倾向先做什么？`,
-          vi: `Haha, bí quyết của chuyện này nằm gọn ở chữ 'dám thử và giữ tinh thần thoải mái' đó! Vừa làm vừa điều chỉnh chút là quen ngay. Thường ngày nếu gặp tình huống này bạn hay xử lý bước nào trước?`
-        }
-      ]);
-    }
-
-    return pickNonRepetitive("open_general_q", [
+  if (isNegative) {
+    return pickNonRepetitive("open_negative_empathy", [
       {
-        zh: `哈哈，照我自己的想法来看，我觉得挺不错挺值得试一试的呀${nameSuffixZh}！不过每个人情况不大一样，你自己是更偏向赞成还是有点犹豫呢？`,
-        vi: `Haha, theo cảm nhận cá nhân mình thì thấy rất ổn áp và đáng thử lắm luôn á${nameSuffixVi}! Nhưng hoàn cảnh mỗi người mỗi khác, riêng bạn thì nghiêng về đồng ý hay còn hơi phân vân?`
-      },
-      {
-        zh: `嗯，这个问题问得好实在！我觉得只要自己感到舒服开心，就是最好的选择啦！如果是你来拍板决定的话，你会怎么选？`,
-        vi: `Ừm, bạn hỏi câu thực tế ghê! Mình thấy chỉ cần bản thân bạn cảm thấy thoải mái vui vẻ thì đó chính là lựa chọn tốt nhất rồi! Nếu bạn là người quyết định chính, bạn sẽ chọn phương án nào?`
+        zh: `听起来你现在心里有点堵或者压力不小呀${nameSuffixZh}…别自己一个人硬扛着，如果愿意的话可以慢慢讲给我听，我陪你一起想办法！`,
+        vi: `Nghe giọng điệu là thấy bạn đang có chuyện hơi nặng lòng hoặc áp lực rồi${nameSuffixVi}... Đừng giữ một mình nhé, nếu muốn bạn cứ kể cụ thể hơn chút để mình nghe và gỡ cùng bạn!`
       }
     ]);
   }
 
-  // Personal conversational reactions (sounds like a genuine attentive friend)
+  if (isQuestion) {
+    if (lower.includes("为什么") || lower.includes("tại sao") || lower.includes("vì sao")) {
+      return {
+        zh: `哈哈，你这个问题还挺发散思维的${nameSuffixZh}！其实很多现象背后都跟环境习惯或自然规律有关。你自己是突然想到这个问题的吗？`,
+        vi: `Haha, câu hỏi này thú vị và gợi mở nhiều suy nghĩ ghê${nameSuffixVi}! Thực ra đằng sau mỗi hiện tượng đều có nguyên nhân thú vị gắn với quy luật tự nhiên hoặc thói quen sống. Sao tự nhiên bạn lại nghĩ tới câu này thế?`
+      };
+    }
+
+    if (lower.includes("怎么") || lower.includes("如何") || lower.includes("làm sao") || lower.includes("cách nào") || lower.includes("thế nào") || lower.includes("nên")) {
+      return {
+        zh: `如果让我给建议的话${nameSuffixZh}，把大目标拆成今天就能动手的一小步最有效！关于这件事，你目前卡在哪一环呀？`,
+        vi: `Nếu để mình góp ý nha${nameSuffixVi}, cứ chia nhỏ mục tiêu ra làm từng bước rõ ràng bắt đầu ngay hôm nay là dễ thành công nhất! Hiện tại bạn đang vướng ở khâu nào nhất?`
+      };
+    }
+
+    return {
+      zh: `嗯，这个问题可以从不同角度看呢${nameSuffixZh}！我觉得贴合自己实际情况最重要。那你自己心里目前偏向哪种看法？`,
+      vi: `Ừm, vấn đề này nhìn dưới mỗi góc độ sẽ có cái hay riêng đấy${nameSuffixVi}! Quan trọng nhất vẫn là hợp với hoàn cảnh của bạn. Riêng bạn hiện đang nghiêng về hướng nào?`
+    };
+  }
+
   return pickNonRepetitive("open_statement", [
     {
-      zh: `是嘛！听起来真不错呀${nameSuffixZh}，感觉这中间一定有很多有意思的小细节吧？快跟我多讲讲后来的发展！`,
-      vi: `Thật vậy hả! Nghe hay ghê đó${nameSuffixVi}, chắc hẳn bên trong còn nhiều chi tiết thú vị lắm đúng không? Kể thêm cho mình nghe diễn biến tiếp theo với nào!`
+      zh: `嗯嗯，我听明白你的意思啦${nameSuffixZh}！能多跟我分享一下背后的故事或者你现在的想法吗？`,
+      vi: `Ừm ừm, mình nắm được ý bạn rồi${nameSuffixVi}! Kể thêm cho mình nghe diễn biến chi tiết hoặc suy nghĩ của bạn lúc này đi?`
     },
     {
-      zh: `哈哈，我完全懂你的感受！生活中确实经常会遇上这种事儿，不过换个心情看还挺新鲜的。你现在心情怎么样，接下来还打算做点啥？`,
-      vi: `Haha, mình hoàn toàn hiểu cảm giác của bạn luôn! Cuộc sống đúng là hay gặp những chuyện kiểu thế, nghĩ thoáng ra lại thấy mới mẻ phết. Giờ tâm trạng bạn sao rồi, lát nữa bạn định làm gì tiếp?`
-    },
-    {
-      zh: `哇，真的吗？太厉害啦，这种想法好棒！平时你周围的朋友也像你这么有主意吗？`,
-      vi: `Oa, thật hả? Đỉnh thật sự luôn, suy nghĩ này hay quá trời! Bình thường bạn bè xung quanh bạn cũng hay bàn luận về chuyện này chứ?`
-    },
-    {
-      zh: `嗯嗯，你说的特别在理，刚才这句中文用词也很自然地道！那关于这件事，你自己最看重的是哪一点呀？`,
-      vi: `Ừm ừm, bạn nói có lý ghê luôn, với lại câu tiếng Trung bạn vừa nói nghe rất tự nhiên bản xứ đấy! Về chuyện này, điều bản thân bạn coi trọng nhất là điểm nào?`
+      zh: `哇，有意思呀${nameSuffixZh}！平时我很少听别人这么聊呢，接下来你打算怎么继续做呀？`,
+      vi: `Oa, nghe thú vị thật đấy${nameSuffixVi}! Thế tiếp theo bạn dự định làm gì với chuyện đó?`
     }
   ]);
 }
@@ -1289,6 +1503,30 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
     }
   }
 
+  // Contextual Live Mirror for unseen Vietnamese statements so AI directly references what you shared
+  const cleanMsg = String(message || "").trim();
+  const isViStatement =
+    trace.usedOpenFallback &&
+    cleanMsg.length >= 10 &&
+    cleanMsg.length <= 100 &&
+    !/[\u4e00-\u9fff]/.test(cleanMsg) &&
+    !isQuestionPrompt(cleanMsg, cleanMsg.toLowerCase()) &&
+    !hasTerm(cleanMsg.toLowerCase(), ["ok", "oke", "ừ", "uh", "haha", "hihi", "ngu", "sai"]);
+
+  if (isViStatement) {
+    const data = await fetchKnowledgeEndpoint({
+      type: "translate",
+      q: cleanMsg
+    });
+    if (data?.zh && /[\u4e00-\u9fff]/.test(data.zh)) {
+      const cleanMirrorZh = data.zh.replace(/[。？！.?!]+$/g, "");
+      const cleanViSummary = cleanMsg.replace(/[?!.]+$/g, "");
+      const zh = `哦，听你说到“${cleanMirrorZh}”${trace.nameSuffixZh}，这句用中文表达出来也太地道了吧！能跟我多聊聊这件事的细节吗？`;
+      const vi = `Ồ, chuyện "${cleanViSummary}" của bạn nghe đáng chú ý ghê${trace.nameSuffixVi}! (Câu này tiếng Trung nói là: "${cleanMirrorZh}"). Bạn kể thêm chi tiết cho mình nghe với?`;
+      return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
+    }
+  }
+
   return null;
 }
 
@@ -1349,7 +1587,9 @@ export async function sendChatMessage({
 function generateHumanLikeResponse({ message, history = [], persona, hskLevel, userName = "Học Viên", grammarCheck, trace = null }) {
   const raw = message.trim();
   const lower = raw.toLowerCase();
-  const cleanLearner = (userName || "").trim();
+  const personaInfo = getPersonaIdentity(persona);
+  const memory = extractUserMemory(history, raw, userName);
+  const cleanLearner = (memory.name || userName || "").trim();
   const custom = hasCustomName(cleanLearner);
   const nameSuffixZh = custom ? `，${cleanLearner}` : "";
   const nameSuffixVi = custom ? ` ${cleanLearner}` : "";
@@ -1358,13 +1598,15 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
 
   const phraseMatch = tryPhraseTranslationQuestion(raw, lower);
   const specificMatch =
+    tryMetaAndTutorHelp({ lower, history, nameSuffixZh, nameSuffixVi }) ||
     trySmartUtilities(raw, lower) ||
     tryDictionaryExplain(raw, lower) ||
     phraseMatch ||
-    tryExplicitChoiceQuestion(raw, nameSuffixZh, nameSuffixVi) ||
+    tryUserMemoryAndIntro({ raw, lower, memory, personaInfo, nameSuffixZh, nameSuffixVi }) ||
+    tryExplicitChoiceQuestion(raw, lower, nameSuffixZh, nameSuffixVi) ||
     respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }) ||
     (!isPersonalConversationalTurn(lower) && tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi)) ||
-    matchDomainDialogue({ raw, lower, persona, hskLevel, cleanLearner, nameSuffixZh, nameSuffixVi }) ||
+    matchDomainDialogue({ raw, lower, persona, personaInfo, hskLevel, nameSuffixZh, nameSuffixVi }) ||
     tryDynamicYesNoQuestion(raw, lower, nameSuffixZh, nameSuffixVi);
 
   if (trace) {
@@ -1398,7 +1640,7 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
  * Call Gemini API with structured JSON output
  */
 async function callGeminiAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck }) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const modelsToTry = ["gemini-2.5-flash", "gemini-2.0-flash"];
 
   const systemInstruction = `
 Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语".
@@ -1438,21 +1680,30 @@ QUY TẮC BẮT BUỘC:
     parts: [{ text: message }]
   });
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents,
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      generationConfig: { responseMimeType: "application/json" }
-    })
-  });
-
-  if (!response.ok) {
-    throw new Error(`Gemini API error: ${response.statusText}`);
+  let data = null;
+  let lastStatusText = "No response";
+  for (const model of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents,
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+    if (response.ok) {
+      data = await response.json();
+      break;
+    }
+    lastStatusText = `${response.status} ${response.statusText}`;
   }
 
-  const data = await response.json();
+  if (!data) {
+    throw new Error(`Gemini API error: ${lastStatusText}`);
+  }
+
   const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
   const parsed = JSON.parse(rawText.replace(/```json|```/g, "").trim());
 

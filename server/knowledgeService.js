@@ -43,6 +43,43 @@ function isCleanVietnamese(text) {
   return s.length >= 2 && !hasHanzi(s);
 }
 
+const VI_STOPWORDS = new Set([
+  "la", "ai", "gi", "nao", "sao", "the", "vay", "nhi", "nhe", "nha", "a", "o", "dau", "tu",
+  "cua", "va", "voi", "cho", "ve", "trong", "ngoai", "tren", "duoi", "co", "khong", "duoc",
+  "lam", "bi", "di", "den", "ra", "vao", "may", "tôi", "toi", "minh", "ban", "may", "tao",
+  "cau", "thay", "co", "em", "anh", "chi", "bao", "nhieu", "rong", "cao", "lon", "nho", "nhat",
+  "hon", "nhu", "the", "noi", "ke", "nghe", "giai", "thich", "tim", "hieu", "biet", "dung",
+  "trong", "tam", "ngu", "sai", "linh", "tinh", "hoi", "muon", "can", "phai", "bay", "gio",
+  "hom", "nay", "mai", "qua", "lam", "het", "roi", "chua", "da", "se", "dang", "hay", "hoac",
+  "giua", "cai", "nuoc", "thanh", "pho", "tieng", "trung"
+]);
+
+function normalizeLatinTokens(str) {
+  return String(str || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !VI_STOPWORDS.has(t));
+}
+
+function isWikiTopicRelevant(rawTopic, candidateTitle, candidateExtract) {
+  if (hasHanzi(rawTopic)) return true;
+  const queryTokens = normalizeLatinTokens(rawTopic);
+  if (queryTokens.length === 0) return false;
+
+  const haystack = normalizeLatinTokens(`${candidateTitle} ${candidateExtract}`).join(" ");
+  const rawHaystackNorm = `${candidateTitle} ${candidateExtract}`
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+
+  return queryTokens.some((tok) => rawHaystackNorm.includes(tok) || haystack.includes(tok));
+}
+
 function cleanSpokenExtract(text, isZh) {
   if (!text) return "";
   let cleaned = String(text)
@@ -183,6 +220,11 @@ async function fetchWikiTopic(rawQuery) {
   const viExtract = cleanSpokenExtract(page.extract || "", false);
   const zhLinkTitle = page.langlinks?.[0]?.["*"];
   const viTitle = isCleanVietnamese(page.title) ? page.title : topTitle;
+
+  // Reject random irrelevant Wikipedia search matches (e.g. conversational noise -> "Xổ số" / "Lâm Xung")
+  if (!isWikiTopicRelevant(topic, viTitle, viExtract)) {
+    return null;
+  }
 
   let zhText = "";
   if (zhLinkTitle) {

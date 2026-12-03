@@ -96,6 +96,13 @@ export const KNOWLEDGE_TREASURY = [
     zh: "做梦通常发生在快速眼动睡眠期，那时候大脑正在把白天零散的记忆重新整理归档，有时候脑洞大开就拼出了奇妙的梦境！你最近做过印象最深的好梦是什么？",
     vi: "Mơ ngủ thường xảy ra ở giai đoạn ngủ REM khi não bộ đang sắp xếp lại ký ức ban ngày, thỉnh thoảng ghép nối sáng tạo thành những giấc mơ kỳ lạ! Gần đây bạn có mơ thấy giấc mơ nào đáng nhớ không?"
   },
+  {
+    id: "sci_why_sleep",
+    keywords: ["tại sao cần ngủ", "con người cần ngủ", "tại sao phải ngủ", "为什么睡觉", "为什么要睡觉", "ngủ có tác dụng gì"],
+    aliases: ["ngủ đủ giấc", "thiếu ngủ", "phục hồi não"],
+    zh: "睡眠就像给身体和大脑“夜间大扫除兼充电”！睡觉时大脑会清理代谢废物、把学过的新词和记忆变成长期记忆，同时修复免疫系统和体力，每天睡足7到8小时记忆力最棒哦！你一般每天几点睡觉？",
+    vi: "Ngủ giống như 'dọn dẹp và sạc pin ban đêm' cho não bộ lẫn cơ thể vậy! Khi ngủ, não đào thải chất cặn, củng cố ký ức ngắn hạn thành trí nhớ dài hạn, đồng thời phục hồi miễn dịch và thể lực. Bạn thường mấy giờ đi ngủ?"
+  },
 
   // ================= 3. HISTORY & FAMOUS FIGURES =================
   {
@@ -197,6 +204,20 @@ export const KNOWLEDGE_TREASURY = [
     aliases: ["đại học oxford", "người anh", "trà chiều"],
     zh: "英国首都伦敦很有英伦绅士范儿，有经典的大本钟、红色双层巴士、泰晤士河和优雅的英式下午茶，牛津和剑桥大学也闻名天下！你喜欢伦敦的古典风格吗？",
     vi: "Thủ đô London của Anh đậm chất quý tộc cổ điển với tháp đồng hồ Big Ben, xe buýt đỏ hai tầng, sông Thames thơ mộng và tiệc trà chiều thanh lịch! Bạn có thích nét cổ kính của nước Anh không?"
+  },
+  {
+    id: "geo_russia",
+    keywords: ["nước nga", "liên bang nga", "moscow", "mát-xcơ-va", "俄罗斯", "莫斯科", "nga rộng bao nhiêu"],
+    aliases: ["kremlin", "nước lớn nhất thế giới", "quảng trường đỏ"],
+    zh: "俄罗斯横跨欧亚大陆，国土面积约1710万平方公里，是世界上面积最大的国家！首都莫斯科有标志性的红场和克里姆林宫，冬天皑皑白雪非常壮观。你喜欢去冰天雪地的北方旅行吗？",
+    vi: "Nước Nga trải dài qua cả hai châu lục Á – Âu với diện tích khoảng 17,1 triệu km², là quốc gia rộng lớn nhất thế giới! Thủ đô Moscow nổi tiếng với Quảng trường Đỏ và điện Kremlin tráng lệ. Bạn có thích ngắm tuyết trắng mùa đông không?"
+  },
+  {
+    id: "geo_germany",
+    keywords: ["nước đức", "berlin", "đức nổi tiếng", "德国", "柏林"],
+    aliases: ["mercedes", "bmw", "lễ hội bia"],
+    zh: "德国以严谨工艺和科技制造闻名全球，首都柏林充满历史与艺术气息，奔驰、宝马、保时捷等汽车品牌和慕尼黑啤酒节享誉世界！你最喜欢哪家汽车品牌？",
+    vi: "Nước Đức nổi tiếng thế giới với kỹ thuật chính xác và công nghệ chế tạo, thủ đô Berlin giàu chiều sâu lịch sử, cùng các hãng xe Mercedes, BMW, Porsche và lễ hội bia Munich! Bạn có quan tâm xe hơi hay công nghệ Đức không?"
   },
   {
     id: "geo_thailand_sg",
@@ -447,12 +468,34 @@ export const KNOWLEDGE_TREASURY = [
     aliases: ["lý tiểu long", "thành long"],
     zh: "说到中国武术，除了少林功夫刚猛有力、李小龙和成龙电影里的潇洒招式，公园里常见以柔克刚、讲究呼吸平静的太极拳也非常适合养生减压！你小时候模仿过功夫电影的招式吗？",
     vi: "Nhắc đến võ thuật Trung Hoa, ngoài Thiếu Lâm cương mãnh và phim hành động Lý Tiểu Long, Thành Long, còn có Thái Cực Quyền lấy nhu thắng cương rèn luyện hơi thở dưỡng sinh cực tốt! Hồi nhỏ bạn có mê phim võ thuật không?"
+  },
+  {
+    id: "learn_hsk_roadmap",
+    keywords: ["lộ trình hsk", "thi hsk", "bao nhiêu từ vựng hsk", "học tiếng trung hiệu quả", "học tiếng trung thế nào"],
+    aliases: ["giao tiếp trôi chảy", "nhớ chữ hán lâu", "shadowing"],
+    zh: "学好中文口语最有效的三招就是“先抓准声调、按场景记高频句子、每天开口跟读十五分钟”！HSK1到3级打好日常交际基础，4级起就能自信聊生活工作啦。你目前给自己定的目标是考过HSK几级呀？",
+    vi: "Bí quyết học giao tiếp tiếng Trung hiệu quả nhất gồm 3 bước: chuẩn hóa 4 thanh điệu sớm, học từ theo câu bối cảnh thay vì học vẹt từng chữ rời, và luyện phản xạ nói mỗi ngày 15 phút! Hiện tại mục tiêu của bạn là chinh phục HSK mấy nè?"
   }
 ];
 
+function escapeRegexChars(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesTreasuryTerm(queryLower, termLower) {
+  if (/[\u4e00-\u9fff]/.test(termLower)) {
+    return queryLower.includes(termLower);
+  }
+  const pattern = new RegExp(
+    `(?:^|[^a-zA-ZÀ-ỹ0-9_])${escapeRegexChars(termLower)}(?=$|[^a-zA-ZÀ-ỹ0-9_])`,
+    "i"
+  );
+  return pattern.test(queryLower);
+}
+
 /**
  * Semantic weighted topic lookup against the local Knowledge Treasury (< 2ms latency).
- * Matches multi-word synonyms cleanly and prefers the highest scoring specificity.
+ * Matches multi-word synonyms cleanly with word boundaries for Latin queries.
  */
 export function lookupKnowledgeTreasury(rawQuery) {
   if (!rawQuery || typeof rawQuery !== "string") return null;
@@ -469,8 +512,7 @@ export function lookupKnowledgeTreasury(rawQuery) {
       const k = kw.toLowerCase();
       if (q === k) {
         score += 12;
-      } else if (q.includes(k)) {
-        // Longer exact phrase matches receive higher weight than tiny single words
+      } else if (matchesTreasuryTerm(q, k)) {
         score += 5 + Math.min(4, Math.floor(k.length / 4));
       }
     }
@@ -478,7 +520,7 @@ export function lookupKnowledgeTreasury(rawQuery) {
     if (entry.aliases) {
       for (const al of entry.aliases) {
         const a = al.toLowerCase();
-        if (q.includes(a)) {
+        if (matchesTreasuryTerm(q, a)) {
           score += 2.5;
         }
       }
@@ -490,6 +532,5 @@ export function lookupKnowledgeTreasury(rawQuery) {
     }
   }
 
-  // Require clear semantic confidence threshold (>= 5, meaning at least one primary keyword hit)
   return bestScore >= 5 ? bestEntry : null;
 }
