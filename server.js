@@ -214,16 +214,24 @@ export async function handleApiRequest(req, res, next) {
           return;
         }
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-        const geminiRes = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: payload.prompt }] }]
-          })
-        });
-
-        const geminiData = await geminiRes.json();
+        const requestedModel = payload.model || "gemini-3.8-flash";
+        const modelsToTry = Array.from(new Set([requestedModel, "gemini-3.8-flash", "gemini-2.5-flash"]));
+        let geminiData = null;
+        for (const model of modelsToTry) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const geminiRes = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: payload.prompt }] }]
+            })
+          });
+          if (geminiRes.ok) {
+            geminiData = await geminiRes.json();
+            break;
+          }
+          geminiData = await geminiRes.json().catch(() => ({ error: geminiRes.statusText }));
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(geminiData));
       } catch (err) {

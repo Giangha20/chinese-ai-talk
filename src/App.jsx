@@ -18,12 +18,15 @@ import SettingsView from "./components/settings/SettingsView.jsx";
 
 // Data & Services
 import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
+import { DEFAULT_GEMINI_MODEL } from "./services/aiService.js";
+import { activateSavedSession } from "./services/chatHistoryService.js";
 import { progressService } from "./services/progressService.js";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("home"); // home | chat | assessment | practice | scenarios | dictionary | settings
   const [currentPersona, setCurrentPersona] = useState(AI_PERSONAS[0]);
   const [scenario, setScenario] = useState(null);
+  const [chatRestoreNonce, setChatRestoreNonce] = useState(0);
   const [assessmentTargetSentence, setAssessmentTargetSentence] = useState("你好，我想学习中文。");
   const [lookupWord, setLookupWord] = useState(null);
   const [isDictionaryModalOpen, setIsDictionaryModalOpen] = useState(false);
@@ -41,6 +44,7 @@ export default function App() {
       voiceId: AI_VOICE_PROFILES[0].id,
       apiKey: "",
       apiProvider: "gemini",
+      geminiModel: DEFAULT_GEMINI_MODEL,
       errorCorrectionMode: "detailed",
       theme: "dark"
     };
@@ -130,6 +134,19 @@ export default function App() {
   const handleSelectPersona = (persona) => {
     setScenario(null);
     setCurrentPersona(persona);
+    setActiveTab("chat");
+  };
+
+  const handleResumeChatSession = (savedSession) => {
+    if (!savedSession) return;
+    activateSavedSession(settings?.userName || "Học Viên", savedSession);
+    const matchedPersona = AI_PERSONAS.find(x => x.id === savedSession.personaId) || currentPersona;
+    const matchedScenario = savedSession.scenarioId
+      ? { id: savedSession.scenarioId, title: savedSession.scenarioTitle || "" }
+      : null;
+    setScenario(matchedScenario);
+    setCurrentPersona(matchedPersona);
+    setChatRestoreNonce(n => n + 1);
     setActiveTab("chat");
   };
 
@@ -268,7 +285,7 @@ export default function App() {
 
         {activeTab === "chat" && (
           <VoiceChatRoom
-            key={`${currentPersona.id}:${scenario?.id ?? ""}:${settings?.userName || "Học Viên"}`}
+            key={`${currentPersona.id}:${scenario?.id ?? ""}:${settings?.userName || "Học Viên"}:${chatRestoreNonce}`}
             scenario={scenario}
             userName={settings?.userName || "Học Viên"}
             currentPersona={currentPersona}
@@ -281,6 +298,8 @@ export default function App() {
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             settings={settings}
             onOpenPronunciationDrill={handleLaunchAssessment}
+            onOpenSettings={() => setActiveTab("settings")}
+            onResumeSavedSession={handleResumeChatSession}
             onWordLookup={handleWordLookup}
           />
         )}

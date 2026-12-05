@@ -1589,6 +1589,22 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
   return null;
 }
 
+export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+export const GEMINI_MODELS = [
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", desc: "Thế hệ mới nhất • Nhanh, tự nhiên & thông minh vượt trội" },
+  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash", desc: "Phiên bản ổn định 3.6 Flash" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", desc: "Tương thích ngược cho API key cũ" }
+];
+
+function buildGeminiGenerationConfig(modelId) {
+  const config = { responseMimeType: "application/json" };
+  if (String(modelId || "").startsWith("gemini-3")) {
+    // Gemini 3.8 Flash accepts "low" | "medium" | "high" ("minimal" throws 400 Bad Request)
+    config.thinkingConfig = { thinkingLevel: "low" };
+  }
+  return config;
+}
+
 /**
  * Main AI generation function
  */
@@ -1599,17 +1615,41 @@ export async function sendChatMessage({
   hskLevel = "HSK 2",
   userName = "Học Viên",
   apiKey = "",
-  apiProvider = "gemini"
+  apiProvider = "gemini",
+  geminiModel = DEFAULT_GEMINI_MODEL,
+  errorCorrectionMode = "detailed"
 }) {
   const grammarCheck = checkCommonMistakes(message);
+  const trimmedKey = String(apiKey || "").trim();
 
-  // If user configured a Cloud LLM Key, invoke Gemini / OpenAI with full context
-  if (apiKey && apiKey.trim().length > 10) {
+  // If user configured a Cloud LLM Key, invoke Gemini 3.8 Flash / OpenAI with full context
+  if (trimmedKey.length > 10) {
+    const resolvedProvider = trimmedKey.startsWith("sk-") && !trimmedKey.startsWith("AIza")
+      ? "openai"
+      : apiProvider || "gemini";
     try {
-      if (apiProvider === "gemini") {
-        return await callGeminiAPI({ message, history, persona, hskLevel, userName, apiKey, grammarCheck });
-      } else if (apiProvider === "openai") {
-        return await callOpenAIAPI({ message, history, persona, hskLevel, userName, apiKey, grammarCheck });
+      if (resolvedProvider === "gemini") {
+        return await callGeminiAPI({
+          message,
+          history,
+          persona,
+          hskLevel,
+          userName,
+          apiKey: trimmedKey,
+          geminiModel: geminiModel || DEFAULT_GEMINI_MODEL,
+          errorCorrectionMode,
+          grammarCheck
+        });
+      } else if (resolvedProvider === "openai") {
+        return await callOpenAIAPI({
+          message,
+          history,
+          persona,
+          hskLevel,
+          userName,
+          apiKey: trimmedKey,
+          grammarCheck
+        });
       }
     } catch (err) {
       console.warn("Cloud API error, falling back to intelligent conversational engine:", err);
@@ -1637,7 +1677,7 @@ export async function sendChatMessage({
     trace,
     fallbackReply: tier1Reply
   });
-  return liveUpgrade || tier1Reply;
+  return { ...(liveUpgrade || tier1Reply), modelUsed: "offline-ai" };
 }
 
 /**
@@ -1696,30 +1736,54 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
 }
 
 /**
- * Call Gemini API with structured JSON output
+ * Call Gemini 3.8 Flash API (with graceful fallback to older Flash releases) with structured JSON output
  */
-async function callGeminiAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck }) {
-  const modelsToTry = ["gemini-2.5-flash", "gemini-2.0-flash"];
+async function callGeminiAPI({
+  message,
+  history,
+  persona,
+  hskLevel,
+  userName = "Học Viên",
+  apiKey,
+  geminiModel = DEFAULT_GEMINI_MODEL,
+  errorCorrectionMode = "detailed",
+  grammarCheck
+}) {
+  const modelsToTry = Array.from(new Set([
+    geminiModel || DEFAULT_GEMINI_MODEL,
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash"
+  ]));
+
+  const personaName = persona?.name || "王老师 (Cô giáo Vương)";
+  const personaRole = persona?.role || "Giáo viên tiếng Trung bản xứ";
+  const personaStyle = persona?.promptPersona || "Thân thiện, gần gũi, kiên nhẫn.";
+  const correctionRule = errorCorrectionMode === "gentle"
+    ? "Chỉ sửa nhẹ nếu câu người học sai nghĩa nghiêm trọng, còn không hãy để errorCorrection = null."
+    : "Kiểm tra kỹ ngữ pháp, trật tự từ và lỗi thanh điệu tiếng Trung để sửa chi tiết nếu có sai.";
 
   const systemInstruction = `
-Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语".
-Bạn đang nhập vai nhân vật: ${persona.name} (${persona.role}).
-Tính cách & văn phong: ${persona.promptPersona}.
+Bạn là giáo viên / bạn đồng hành tiếng Trung AI thông minh trong ứng dụng "CHINESE AI TALK – 智能中文口语".
+Nhân vật nhập vai: ${personaName} (${personaRole}).
+Tính cách & văn phong: ${personaStyle}.
 Tên người học: ${userName}. Hãy gọi tên người học một cách tự nhiên thân thiện khi phù hợp.
-Trình độ người học: ${hskLevel}.
+Trình độ tiếng Trung người học: ${hskLevel}. Hãy dùng từ vựng và độ dài câu tự nhiên phù hợp trình độ này.
 
 QUY TẮC BẮT BUỘC:
-1. TRẢ LỜI TRỰC TIẾP VÀO CÂU HỎI VÀ NGỮ CẢNH CỦA NGƯỜI NÓI như hai người bạn nói chuyện tự nhiên, không né tránh, không lặp câu.
-2. Luôn nối mạch tự nhiên bằng 1 câu hỏi mở nhẹ nhàng để hai người tiếp tục đối đáp qua lại.
-3. Dùng JSON thuần (không backticks):
+1. TRẢ LỜI TRỰC TIẾP, THÔNG MINH VÀO CÂU HỎI VÀ NGỮ CẢNH CỦA NGƯỜI NÓI như hai người trò chuyện tự nhiên ngoài đời, ghi nhớ thông tin từ các lượt trước, không né tránh, không lặp câu sáo rỗng.
+2. Nếu người học hỏi kiến thức thực tế, lịch sử, khoa học, dịch câu hoặc nhờ giải thích từ ngữ bằng tiếng Việt hay tiếng Trung: hãy trả lời chính xác rồi đặt 1 câu hỏi mở nhẹ nhàng để nối mạch hội thoại.
+3. Chế độ sửa lỗi: ${correctionRule}
+4. Trả về ĐÚNG JSON thuần (không markdown backticks):
 {
-  "zh": "Câu trả lời tiếng Trung tự nhiên, trực diện + hỏi lại người học",
-  "pinyin": "Phiên âm Pinyin đầy đủ có dấu thanh điệu",
-  "vi": "Bản dịch nghĩa tiếng Việt tự nhiên",
+  "zh": "Câu trả lời tiếng Trung giản thể tự nhiên + 1 câu hỏi nối tiếp",
+  "pinyin": "Phiên âm Pinyin đầy đủ có dấu thanh điệu khớp 100% câu zh",
+  "vi": "Bản dịch tiếng Việt chuẩn xác, tự nhiên tương ứng câu zh",
   "errorCorrection": null hoặc {
     "userSentence": "Câu người học vừa nói",
     "correctedSentence": "Câu tiếng Trung chuẩn bản xứ",
-    "explanation": "Giải thích lỗi ngữ pháp/từ vựng bằng tiếng Việt",
+    "explanation": "Giải thích lỗi ngữ pháp/từ vựng ngắn gọn bằng tiếng Việt",
     "pronunciationTip": "Mẹo khẩu hình hoặc thanh điệu",
     "repeatPrompt": "Mời người học đọc lại câu chuẩn"
   }
@@ -1727,10 +1791,15 @@ QUY TẮC BẮT BUỘC:
 `;
 
   const contents = [];
-  history.slice(-6).forEach(h => {
+  (history || []).slice(-16).forEach(h => {
+    if (!h) return;
+    const contentText = h.role === "user"
+      ? String(h.zh || h.text || "").trim()
+      : JSON.stringify({ zh: h.zh || "", pinyin: h.pinyin || "", vi: h.vi || "" });
+    if (!contentText) return;
     contents.push({
       role: h.role === "user" ? "user" : "model",
-      parts: [{ text: h.role === "user" ? h.zh || h.text : JSON.stringify({ zh: h.zh, pinyin: h.pinyin, vi: h.vi }) }]
+      parts: [{ text: contentText }]
     });
   });
 
@@ -1740,6 +1809,7 @@ QUY TẮC BẮT BUỘC:
   });
 
   let data = null;
+  let usedModel = modelsToTry[0];
   let lastStatusText = "No response";
   for (const model of modelsToTry) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -1749,11 +1819,12 @@ QUY TẮC BẮT BUỘC:
       body: JSON.stringify({
         contents,
         systemInstruction: { parts: [{ text: systemInstruction }] },
-        generationConfig: { responseMimeType: "application/json" }
+        generationConfig: buildGeminiGenerationConfig(model)
       })
     });
     if (response.ok) {
       data = await response.json();
+      usedModel = model;
       break;
     }
     lastStatusText = `${response.status} ${response.statusText}`;
@@ -1763,13 +1834,16 @@ QUY TẮC BẮT BUỘC:
     throw new Error(`Gemini API error: ${lastStatusText}`);
   }
 
-  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  const parsed = JSON.parse(rawText.replace(/```json|```/g, "").trim());
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const textPart = parts.find(p => !p.thought && typeof p.text === "string") || parts[0];
+  const rawText = String(textPart?.text || "").replace(/```json|```/g, "").trim();
+  const parsed = JSON.parse(rawText);
 
   return {
     zh: parsed.zh,
     pinyin: parsed.pinyin || convertToPinyin(parsed.zh),
     vi: parsed.vi,
+    modelUsed: usedModel,
     errorCorrection: parsed.errorCorrection || (grammarCheck.hasError ? {
       userSentence: message,
       correctedSentence: grammarCheck.corrected,

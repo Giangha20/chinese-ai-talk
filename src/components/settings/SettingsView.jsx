@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { speechService } from "../../services/speechService.js";
 import { progressService } from "../../services/progressService.js";
+import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from "../../services/aiService.js";
+import { clearLearnerChatHistory } from "../../services/chatHistoryService.js";
 
 export default function SettingsView({
   settings,
@@ -63,9 +65,13 @@ export default function SettingsView({
 
   const handleSaveApi = (e) => {
     e.preventDefault();
+    const cleanedKey = apiKeyInput.trim();
+    const detectedProvider = cleanedKey.startsWith("sk-") && !cleanedKey.startsWith("AIza") ? "openai" : "gemini";
     onUpdateSettings({
       ...settings,
-      apiKey: apiKeyInput.trim()
+      apiKey: cleanedKey,
+      apiProvider: detectedProvider,
+      geminiModel: settings?.geminiModel || DEFAULT_GEMINI_MODEL
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2000);
@@ -84,6 +90,7 @@ export default function SettingsView({
     if (window.confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử trò chuyện và điểm số của hồ sơ hiện tại không?")) {
       localStorage.removeItem("chinese_ai_favorites");
       localStorage.removeItem("chinese_ai_history");
+      clearLearnerChatHistory(settings?.userName || "Học Viên");
       progressService.clearCurrentLearnerProgress();
       alert("Đã xóa dữ liệu thành công!");
     }
@@ -448,19 +455,49 @@ export default function SettingsView({
 
       {/* 4. AI & Cloud API Key Configuration */}
       <div className="glass-panel rounded-3xl p-5 md:p-6 shadow-xl space-y-4 border border-purple-500/20">
-        <div className="flex items-center justify-between pb-2 border-b border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
           <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
             <Key className="w-5 h-5 text-purple-400" />
-            5. Cấu Hình Công Nghệ AI (Tùy Chọn)
+            5. Cấu Hình Công Nghệ AI & Gemini 3.8 Flash
           </h3>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
-            Đã tích hợp sẵn AI Sư phạm
+            {(settings?.apiKey || "").trim() ? `Đang bật ${(settings?.geminiModel || DEFAULT_GEMINI_MODEL)}` : "Gemini 3.8 Flash + AI Offline"}
           </span>
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed">
-          Ứng dụng đã có sẵn bộ động cơ AI Sư phạm thông minh hoạt động 100% không cần API key. Nếu bạn muốn kết nối thêm mô hình trực tiếp qua Google Gemini API hoặc OpenAI API, bạn có thể điền API Key tại đây.
+          Ứng dụng tích hợp sẵn bộ AI Sư phạm hoạt động cả khi offline. Khi nhập Google Gemini API Key (hoặc OpenAI API Key), AI sẽ dùng trực tiếp <span className="text-purple-300 font-semibold">Gemini 3.8 Flash</span> để trò chuyện sâu và thông minh hơn.
         </p>
+
+        {/* Gemini Model Selector */}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-slate-300">
+            Mô hình Google Gemini:
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {GEMINI_MODELS.map((m) => {
+              const isSelected = (settings?.geminiModel || DEFAULT_GEMINI_MODEL) === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ ...settings, geminiModel: m.id, apiProvider: "gemini" })}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    isSelected
+                      ? "bg-purple-600/30 border-purple-500 text-purple-100 font-bold shadow-md"
+                      : "glass-pill border-white/10 text-slate-300 hover:bg-white/5"
+                  }`}
+                >
+                  <div className="text-xs font-bold flex items-center justify-between gap-1">
+                    <span>{m.label}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-purple-300 shrink-0" />}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-normal mt-0.5">{m.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <form onSubmit={handleSaveApi} className="space-y-3">
           <div className="flex gap-2">

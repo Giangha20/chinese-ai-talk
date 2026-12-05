@@ -5,14 +5,64 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   Mic, Square, Pause, RefreshCw, Send, 
   Sparkles, AlertCircle, Volume2, ChevronDown, 
-  CheckCircle2, User, Gauge, MessageSquare
+  CheckCircle2, User, Gauge, History, Save,
+  Trash2, Download, Copy, Check, Search
 } from "lucide-react";
 import AiOrb from "../audio/AiOrb.jsx";
 import TripleLineSubtitle from "./TripleLineSubtitle.jsx";
 import { speechService } from "../../services/speechService.js";
-import { sendChatMessage } from "../../services/aiService.js";
+import { sendChatMessage, DEFAULT_GEMINI_MODEL } from "../../services/aiService.js";
 import { convertToPinyin } from "../../services/pinyinService.js";
 import { progressService } from "../../services/progressService.js";
+import {
+  createChatSessionId,
+  loadActiveConversation,
+  saveConversationTurn,
+  saveConversationSnapshot,
+  startFreshActiveThread,
+  activateSavedSession,
+  listSavedSessions,
+  deleteSavedSession,
+  clearLearnerChatHistory,
+  formatConversationTranscript
+} from "../../services/chatHistoryService.js";
+
+let chatIdSeq = 0;
+function nextChatId(prefix) {
+  chatIdSeq += 1;
+  return `${prefix}-${chatIdSeq}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function nowTimeLabel() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function buildGreetingMessage(persona, learner, scenario = null) {
+  if (!persona) return null;
+  if (scenario?.openingPrompt?.zh) {
+    return {
+      id: nextChatId("init"),
+      role: "assistant",
+      zh: scenario.openingPrompt.zh,
+      pinyin: scenario.openingPrompt.pinyin || convertToPinyin(scenario.openingPrompt.zh),
+      vi: scenario.openingPrompt.vi || "",
+      timestamp: nowTimeLabel()
+    };
+  }
+  const base = persona.greetings;
+  const clean = (learner || "").trim();
+  const hasCustom = clean && clean.toLowerCase() !== "học viên";
+  const zh = hasCustom ? `${clean}你好！${base.zh}` : base.zh;
+  const vi = hasCustom ? `Chào ${clean}! ${base.vi}` : base.vi;
+  return {
+    id: nextChatId("init"),
+    role: "assistant",
+    zh,
+    pinyin: convertToPinyin(zh),
+    vi,
+    timestamp: nowTimeLabel()
+  };
+}
 
 export default function VoiceChatRoom({
   scenario: _scenario = null,
@@ -27,10 +77,26 @@ export default function VoiceChatRoom({
   onSelectHskLevel,
   settings,
   onOpenPronunciationDrill,
+  onOpenSettings,
+  onResumeSavedSession,
   onWordLookup
 }) {
   const [orbState, setOrbState] = useState("idle"); // "idle" | "listening" | "thinking" | "speaking"
-  const [messages, setMessages] = useState([]);
+  const [sessionId, setSessionId] = useState(() => {
+    const restored = loadActiveConversation(userName, currentPersona?.id, _scenario?.id || "");
+    return restored?.sessionId || createChatSessionId();
+  });
+  const [messages, setMessages] = useState(() => {
+    const restored = loadActiveConversation(userName, currentPersona?.id, _scenario?.id || "");
+    if (restored?.messages?.length) return restored.messages;
+    const initMsg = buildGreetingMessage(currentPersona, userName, _scenario);
+    return initMsg ? [initMsg] : [];
+  });
+  const [savedSessions, setSavedSessions] = useState(() => listSavedSessions(userName));
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [saveFeedback, setSaveFeedback] = useState("");
+  const [copiedSessionId, setCopiedSessionId] = useState("");
   const [currentInterim, setCurrentInterim] = useState("");
   const [highlightCue, setHighlightCue] = useState(null);
   const [speechRate, setSpeechRate] = useState(1.0);
@@ -53,22 +119,6 @@ export default function VoiceChatRoom({
   const prefetchedGreetingRef = useRef("");
   const textInputRef = useRef(null);
 
-  const buildGreetingMessage = (persona, learner) => {
-    const base = persona.greetings;
-    const clean = (learner || "").trim();
-    const hasCustom = clean && clean.toLowerCase() !== "học viên";
-    const zh = hasCustom ? `${clean}你好！${base.zh}` : base.zh;
-    const vi = hasCustom ? `Chào ${clean}! ${base.vi}` : base.vi;
-    return {
-      id: `init-${Date.now()}`,
-      role: "assistant",
-      zh,
-      pinyin: convertToPinyin(zh),
-      vi,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    };
-  };
-
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -87,13 +137,6 @@ export default function VoiceChatRoom({
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-
-  // Initialize first greeting when persona or learner profile mounts
-  useEffect(() => {
-    if (messages.length === 0 && currentPersona) {
-      setMessages([buildGreetingMessage(currentPersona, userName)]);
-    }
-  }, [currentPersona, userName, messages.length]);
 
   // Warm /api/tts HTTP & server cache non-blockingly for instant greeting playback
   useEffect(() => {
@@ -252,6 +295,21 @@ export default function VoiceChatRoom({
     startContinuousListening();
   };
 
+  const persistConversation = (nextMessages, targetSessionId = sessionId) => {
+    const savedId = saveConversationTurn({
+      userName,
+      sessionId: targetSessionId,
+      persona: currentPersona,
+      scenario: _scenario,
+      hskLevel,
+      messages: nextMessages
+    });
+    if (savedId && savedId !== targetSessionId) {
+      setSessionId(savedId);
+    }
+    setSavedSessions(listSavedSessions(userName));
+  };
+
   // Submit User Message (either from Voice STT or Text Input)
   const handleUserSubmitted = async (userText, fromVoice = false) => {
     if (!userText || !userText.trim()) return;
@@ -267,15 +325,17 @@ export default function VoiceChatRoom({
 
     const userPinyin = convertToPinyin(userText.trim());
     const newMsg = {
-      id: `msg-${Date.now()}`,
+      id: nextChatId("msg"),
       role: "user",
       zh: userText.trim(),
       pinyin: userPinyin,
       vi: "(Tin nhắn người học)",
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      timestamp: nowTimeLabel()
     };
 
-    setMessages(prev => [...prev, newMsg]);
+    const messagesWithUser = [...messages, newMsg];
+    setMessages(messagesWithUser);
+    persistConversation(messagesWithUser, sessionId);
 
     try {
       const response = await sendChatMessage({
@@ -285,18 +345,24 @@ export default function VoiceChatRoom({
         hskLevel: hskLevel || "HSK 2",
         userName: userName || "Học Viên",
         apiKey: settings?.apiKey || "",
-        apiProvider: settings?.apiProvider || "gemini"
+        apiProvider: settings?.apiProvider || "gemini",
+        geminiModel: settings?.geminiModel || DEFAULT_GEMINI_MODEL,
+        errorCorrectionMode: settings?.errorCorrectionMode || "detailed"
       });
 
       const aiMsg = {
-        id: `ai-${Date.now()}`,
+        id: nextChatId("ai"),
         role: "assistant",
         zh: response.zh,
         pinyin: response.pinyin,
         vi: response.vi,
         errorCorrection: response.errorCorrection,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        modelUsed: response.modelUsed || null,
+        timestamp: nowTimeLabel()
       };
+
+      const messagesWithAi = [...messagesWithUser, aiMsg];
+      persistConversation(messagesWithAi, sessionId);
 
       // Record real progress session!
       progressService.recordSession({
@@ -312,7 +378,7 @@ export default function VoiceChatRoom({
       const revealSubtitle = () => {
         if (!hasRevealed) {
           hasRevealed = true;
-          setMessages(prev => [...prev, aiMsg]);
+          setMessages(prev => (prev.some(m => m.id === aiMsg.id) ? prev : [...prev, aiMsg]));
           if (response.errorCorrection) {
             setLastErrorCorrection(response.errorCorrection);
           }
@@ -349,6 +415,73 @@ export default function VoiceChatRoom({
     handleUserSubmitted(inputText.trim(), false);
   };
 
+  const handleSaveConversation = () => {
+    const { sessions } = saveConversationSnapshot({
+      userName,
+      sessionId,
+      persona: currentPersona,
+      scenario: _scenario,
+      hskLevel,
+      messages
+    });
+    setSavedSessions(sessions);
+    setSaveFeedback("Đã lưu lịch sử!");
+    setTimeout(() => setSaveFeedback(""), 2200);
+  };
+
+  const handleOpenSavedSession = (savedSession) => {
+    if (!savedSession) return;
+    setShowHistoryModal(false);
+    const samePersona = savedSession.personaId === currentPersona?.id;
+    const sameScenario = (savedSession.scenarioId || "") === (_scenario?.id || "");
+    if (samePersona && sameScenario) {
+      const restored = activateSavedSession(userName, savedSession);
+      setSessionId(restored?.sessionId || savedSession.id);
+      setMessages(restored?.messages || savedSession.messages);
+      setLastErrorCorrection(null);
+      return;
+    }
+    if (onResumeSavedSession) {
+      onResumeSavedSession(savedSession);
+    }
+  };
+
+  const handleCopySession = async (session) => {
+    const text = formatConversationTranscript(session, userName);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSessionId(session.id);
+      setTimeout(() => setCopiedSessionId(""), 2000);
+    } catch {
+      // Fallback ignored on restricted webviews
+    }
+  };
+
+  const handleDownloadSession = (session) => {
+    const text = formatConversationTranscript(session, userName);
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chinese-ai-talk-${session.id}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDeleteSession = (id) => {
+    const next = deleteSavedSession(userName, id);
+    setSavedSessions(next);
+  };
+
+  const handleClearAllHistory = () => {
+    if (window.confirm("Bạn muốn xóa toàn bộ lịch sử nói chuyện đã lưu của hồ sơ hiện tại?")) {
+      clearLearnerChatHistory(userName);
+      setSavedSessions([]);
+    }
+  };
+
   const handleNewChat = () => {
     speechService.stopSpeaking();
     speechService.stopListening();
@@ -356,7 +489,22 @@ export default function VoiceChatRoom({
     setCurrentPlayingMsgId(null);
     setOrbState("idle");
     setLastErrorCorrection(null);
-    setMessages([buildGreetingMessage(currentPersona, userName)]);
+    if (messages.some(m => m.role === "user")) {
+      saveConversationTurn({
+        userName,
+        sessionId,
+        persona: currentPersona,
+        scenario: _scenario,
+        hskLevel,
+        messages
+      });
+    }
+    startFreshActiveThread(userName, currentPersona?.id, _scenario?.id || "");
+    const freshSessionId = createChatSessionId();
+    const greeting = buildGreetingMessage(currentPersona, userName, _scenario);
+    setSessionId(freshSessionId);
+    setMessages(greeting ? [greeting] : []);
+    setSavedSessions(listSavedSessions(userName));
   };
 
   const filteredVoices = allVoices.filter(v => {
@@ -499,10 +647,63 @@ export default function VoiceChatRoom({
             title="Đổi giọng đọc AI"
           >
             <Volume2 className="w-3.5 h-3.5 text-blue-400" />
-            <span className="truncate max-w-[80px] sm:max-w-none">
+            <span className="truncate max-w-[74px] sm:max-w-none">
               {currentVoice.name.split(" ")[0]} ({currentVoice.gender === "female" ? "Nữ" : "Nam"})
             </span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
+          </button>
+
+          {/* Active AI Model Pill (click to configure Gemini 3.8 Flash API key) */}
+          <button
+            type="button"
+            onClick={() => onOpenSettings && onOpenSettings()}
+            className={`hidden md:flex items-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-semibold border transition-all active:scale-95 ${
+              (settings?.apiKey || "").trim()
+                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                : "glass-pill border-white/10 text-slate-300 hover:text-white"
+            }`}
+            title="Cấu hình Gemini 3.8 Flash trong Cài Đặt"
+          >
+            <Sparkles className="w-3 h-3 text-purple-300" />
+            <span>
+              {(settings?.apiKey || "").trim()
+                ? (settings?.geminiModel || DEFAULT_GEMINI_MODEL).replace("gemini-", "Gemini ").replace("-flash", " Flash")
+                : "Gemini 3.8"}
+            </span>
+          </button>
+
+          {/* Save Conversation Button */}
+          <button
+            type="button"
+            onClick={handleSaveConversation}
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 border ${
+              saveFeedback
+                ? "bg-emerald-600/30 border-emerald-500/50 text-emerald-200"
+                : "glass-pill border-white/10 hover:bg-white/10 text-slate-200"
+            }`}
+            title="Lưu đoạn hội thoại hiện tại vào lịch sử"
+          >
+            {saveFeedback ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Save className="w-3.5 h-3.5 text-emerald-400" />}
+            <span className="hidden sm:inline">{saveFeedback || "Lưu"}</span>
+          </button>
+
+          {/* Saved Conversation History Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setSavedSessions(listSavedSessions(userName));
+              setShowHistoryModal(true);
+            }}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold text-slate-200 active:scale-95 border border-white/10"
+            title="Xem lại lịch sử các cuộc trò chuyện đã lưu"
+          >
+            <History className="w-3.5 h-3.5 text-purple-400" />
+            <span className="hidden sm:inline">Lịch sử</span>
+            {savedSessions.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-purple-600/80 text-white text-[10px] font-bold leading-tight">
+                {savedSessions.length}
+              </span>
+            )}
           </button>
 
           {/* New Chat Button */}
@@ -902,6 +1103,176 @@ export default function VoiceChatRoom({
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Saved AI Conversation History Modal */}
+      {showHistoryModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="glass-panel w-full max-w-2xl rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[86vh] flex flex-col border border-purple-500/25">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+                  <History className="w-5 h-5 text-purple-400" />
+                  Lịch Sử Nói Chuyện Với AI ({savedSessions.length})
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Tự động lưu theo hồ sơ <span className="text-purple-300 font-semibold">{userName}</span> • Bấm "Tiếp tục" để mở lại ngữ cảnh cũ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHistoryModal(false)}
+                className="text-slate-400 hover:text-white text-base p-1.5 rounded-lg hover:bg-white/10"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Search bar */}
+            <div className="relative mb-3">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Tìm theo nội dung tiếng Trung, tiếng Việt hoặc nhân vật..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl glass-panel text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+              {(() => {
+                const q = historySearch.trim().toLowerCase();
+                const filtered = savedSessions.filter(s => {
+                  if (!q) return true;
+                  return (
+                    (s.title || "").toLowerCase().includes(q) ||
+                    (s.personaName || "").toLowerCase().includes(q) ||
+                    (s.previewZh || "").toLowerCase().includes(q) ||
+                    (s.previewVi || "").toLowerCase().includes(q) ||
+                    (s.messages || []).some(m => (m.zh || "").toLowerCase().includes(q) || (m.vi || "").toLowerCase().includes(q))
+                  );
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="text-center py-10 text-xs text-slate-400 space-y-2">
+                      <History className="w-8 h-8 text-slate-600 mx-auto" />
+                      <div>
+                        {savedSessions.length === 0
+                          ? "Chưa có cuộc trò chuyện nào được lưu. Hãy nhắn vài câu hoặc bấm nút Lưu ở góc trên!"
+                          : "Không tìm thấy cuộc trò chuyện khớp từ khóa."}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return filtered.map((s) => {
+                  const isCurrent = s.id === sessionId;
+                  const timeStr = new Date(s.updatedAt || s.createdAt || Date.now()).toLocaleString("vi-VN", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit"
+                  });
+                  return (
+                    <div
+                      key={s.id}
+                      className={`p-3 rounded-2xl border transition-all space-y-2 ${
+                        isCurrent
+                          ? "bg-purple-900/35 border-purple-500/60"
+                          : "glass-pill border-white/10 hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-2xl shrink-0">{s.personaAvatar || "🤖"}</span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-xs sm:text-sm text-slate-100 truncate flex items-center gap-1.5">
+                              <span className="truncate">{s.title}</span>
+                              {s.savedManually && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
+                                  Đã lưu
+                                </span>
+                              )}
+                              {isCurrent && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 shrink-0">
+                                  Đang mở
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              {s.personaName} • {s.hskLevel} • {s.messageCount} tin nhắn • {timeStr}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {s.previewZh && (
+                        <div className="text-xs bg-black/25 rounded-xl p-2 border border-white/5 space-y-0.5">
+                          <div className="text-slate-200 line-clamp-2">{s.previewZh}</div>
+                          {s.previewVi && (
+                            <div className="text-[11px] text-slate-400 italic line-clamp-1">{s.previewVi}</div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopySession(s)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] text-slate-300 font-semibold flex items-center gap-1"
+                        >
+                          {copiedSessionId === s.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          {copiedSessionId === s.id ? "Đã chép" : "Sao chép"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSession(s)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] text-slate-300 font-semibold flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" />
+                          Tải .txt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSession(s.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[11px] text-rose-300 font-semibold flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Xóa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSavedSession(s)}
+                          className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-[11px] text-white font-bold shadow-sm active:scale-95"
+                        >
+                          Tiếp tục chat
+                        </button>
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            {savedSessions.length > 0 && (
+              <div className="pt-3 mt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                <span className="text-[11px] text-slate-400">
+                  Mẹo: Mỗi lần bấm "Làm mới", đoạn chat cũ vẫn được giữ trong Lịch sử.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearAllHistory}
+                  className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Xóa tất cả
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
