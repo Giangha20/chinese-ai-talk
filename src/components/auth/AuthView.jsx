@@ -1,17 +1,21 @@
-// Mandatory Authentication Gate: Login, Register & Offline-Ready Forgot Password Reset
+// Mandatory Authentication Gate: Login, Register, Forgot Password & iOS-only Offline Button
 import React, { useState } from "react";
 import {
   LogIn, UserPlus, KeyRound, Lock, Eye, EyeOff,
   ShieldCheck, AlertCircle, ArrowRight, ArrowLeft,
-  User, CheckCircle2, Sun, Moon
+  User, CheckCircle2, Sun, Moon, WifiOff
 } from "lucide-react";
 import {
   SECURITY_QUESTIONS,
+  isNativeIosApp,
+  isFirebaseEnabled,
+  enterOfflineGuestMode,
   listAccountSummaries,
   loginUser,
   registerUser,
   getAccountRecoveryQuestion,
-  resetPasswordWithRecovery
+  resetPasswordWithRecovery,
+  sendFirebasePasswordReset
 } from "../../services/authService.js";
 
 function PasswordInput({
@@ -58,10 +62,13 @@ export default function AuthView({
   themeMode = "dark",
   onToggleTheme
 }) {
+  const showOfflineButton = isNativeIosApp();
+  const firebaseActive = isFirebaseEnabled();
   const [accounts] = useState(() => listAccountSummaries());
   const [mode, setMode] = useState(() => (accounts.length > 0 ? "login" : "register")); // login | register | forgot
   const [errorMsg, setErrorMsg] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Login fields
   const [loginUsername, setLoginUsername] = useState(() => accounts[0]?.username || "");
@@ -101,12 +108,18 @@ export default function AuthView({
     }
   };
 
-  const handleLoginSubmit = (e) => {
+  const handleEnterOffline = () => {
+    const offlineUser = enterOfflineGuestMode();
+    onAuthenticated(offlineUser);
+  };
+
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setInfoMsg("");
+    setIsSubmitting(true);
     try {
-      const user = loginUser({
+      const user = await loginUser({
         username: loginUsername,
         password: loginPassword,
         remember: rememberMe
@@ -114,15 +127,18 @@ export default function AuthView({
       onAuthenticated(user);
     } catch (err) {
       setErrorMsg(err.message || "Đăng nhập thất bại.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setInfoMsg("");
+    setIsSubmitting(true);
     try {
-      const user = registerUser({
+      const user = await registerUser({
         displayName: regDisplayName,
         username: regUsername,
         password: regPassword,
@@ -134,6 +150,23 @@ export default function AuthView({
       onAuthenticated(user);
     } catch (err) {
       setErrorMsg(err.message || "Không thể tạo tài khoản.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleFirebaseEmailReset = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setInfoMsg("");
+    setIsSubmitting(true);
+    try {
+      const res = await sendFirebasePasswordReset(forgotUsername);
+      setInfoMsg(`Đã gửi email đặt lại mật khẩu tới ${res.email}. Hãy kiểm tra hộp thư (kể cả Spam) rồi đăng nhập lại!`);
+    } catch (err) {
+      setErrorMsg(err.message || "Không thể gửi email khôi phục.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -213,37 +246,50 @@ export default function AuthView({
               CHINESE AI TALK
             </h1>
             <p className="text-xs text-slate-400">
-              Đăng nhập hoặc đăng ký tài khoản để bắt đầu học tiếng Trung cùng AI
+              {showOfflineButton
+                ? "Đăng nhập, đăng ký hoặc chọn Offline để bắt đầu học"
+                : "Đăng nhập hoặc đăng ký tài khoản để vào Trang Chủ"}
             </p>
           </div>
 
-          {/* Mode Tabs: Login / Register */}
+          {/* Mode Tabs: Login / Register (+ Offline ONLY on native iOS IPA!) */}
           {mode !== "forgot" && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/25 border border-white/10">
+            <div className={`grid gap-1.5 p-1 rounded-2xl bg-black/25 border border-white/10 ${showOfflineButton ? "grid-cols-3" : "grid-cols-2"}`}>
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className={`py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition-all ${
                   mode === "login"
                     ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                <LogIn className="w-4 h-4" />
-                Đăng Nhập
+                <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>Đăng Nhập</span>
               </button>
               <button
                 type="button"
                 onClick={() => switchMode("register")}
-                className={`py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition-all ${
                   mode === "register"
                     ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                <UserPlus className="w-4 h-4" />
-                Đăng Ký
+                <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>Đăng Ký</span>
               </button>
+              {showOfflineButton && (
+                <button
+                  type="button"
+                  onClick={handleEnterOffline}
+                  className="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 transition-all active:scale-95"
+                  title="Vào học ngay không cần mạng hoặc tài khoản (chỉ có trên app IPA)"
+                >
+                  <WifiOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>Offline</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -265,7 +311,7 @@ export default function AuthView({
           {/* LOGIN FORM */}
           {mode === "login" && (
             <form onSubmit={handleLoginSubmit} className="space-y-3.5">
-              {accounts.length > 0 && (
+              {!firebaseActive && accounts.length > 0 && (
                 <div>
                   <div className="text-[11px] text-slate-400 mb-1.5">Tài khoản trên thiết bị:</div>
                   <div className="flex flex-wrap gap-1.5">
@@ -289,16 +335,16 @@ export default function AuthView({
 
               <div>
                 <label htmlFor="login-username" className="block text-xs font-semibold text-slate-300 mb-1">
-                  Tên đăng nhập hoặc Email
+                  {firebaseActive ? "Email đã đăng ký" : "Tên đăng nhập hoặc Email"}
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     id="login-username"
-                    type="text"
+                    type={firebaseActive ? "email" : "text"}
                     value={loginUsername}
                     onChange={(e) => setLoginUsername(e.target.value)}
-                    placeholder="VD: giang hoặc email@domain.com"
+                    placeholder={firebaseActive ? "VD: ten@gmail.com" : "VD: giang hoặc email@domain.com"}
                     autoComplete="username"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-panel text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
@@ -337,9 +383,10 @@ export default function AuthView({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-95 disabled:opacity-60 text-white font-bold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
               >
-                <span>Đăng Nhập Vào Học</span>
+                <span>{isSubmitting ? "Đang xác thực..." : "Đăng Nhập Vào Học"}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -381,14 +428,14 @@ export default function AuthView({
 
               <div>
                 <label htmlFor="reg-username" className="block text-xs font-semibold text-slate-300 mb-1">
-                  Tên đăng nhập hoặc Email
+                  {firebaseActive ? "Email (lưu trên Google Firebase)" : "Tên đăng nhập hoặc Email"}
                 </label>
                 <input
                   id="reg-username"
-                  type="text"
+                  type={firebaseActive ? "email" : "text"}
                   value={regUsername}
                   onChange={(e) => setRegUsername(e.target.value)}
-                  placeholder="Chữ không dấu, số (VD: giang20 hoặc email)"
+                  placeholder={firebaseActive ? "VD: ten@gmail.com" : "Chữ không dấu, số (VD: giang20 hoặc email)"}
                   autoComplete="username"
                   className="w-full px-3.5 py-2.5 rounded-xl glass-panel text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
@@ -417,36 +464,39 @@ export default function AuthView({
                 />
               </div>
 
-              <div className="p-3 rounded-2xl bg-black/20 border border-white/10 space-y-2">
-                <label htmlFor="reg-question" className="block text-[11px] font-semibold text-purple-300 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Câu hỏi bảo mật (dùng khi Quên mật khẩu)
-                </label>
-                <select
-                  id="reg-question"
-                  value={regQuestion}
-                  onChange={(e) => setRegQuestion(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl glass-panel text-xs text-slate-100 bg-black/40 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                >
-                  {SECURITY_QUESTIONS.map((q) => (
-                    <option key={q} value={q}>{q}</option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={regAnswer}
-                  onChange={(e) => setRegAnswer(e.target.value)}
-                  placeholder="Nhập câu trả lời bí mật (tối thiểu 2 ký tự)..."
-                  className="w-full px-3 py-2 rounded-xl glass-panel text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                />
-              </div>
+              {!firebaseActive && (
+                <div className="p-3 rounded-2xl bg-black/20 border border-white/10 space-y-2">
+                  <label htmlFor="reg-question" className="block text-[11px] font-semibold text-purple-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Câu hỏi bảo mật (dùng khi Quên mật khẩu)
+                  </label>
+                  <select
+                    id="reg-question"
+                    value={regQuestion}
+                    onChange={(e) => setRegQuestion(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl glass-panel text-xs text-slate-100 bg-black/40 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  >
+                    {SECURITY_QUESTIONS.map((q) => (
+                      <option key={q} value={q}>{q}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={regAnswer}
+                    onChange={(e) => setRegAnswer(e.target.value)}
+                    placeholder="Nhập câu trả lời bí mật (tối thiểu 2 ký tự)..."
+                    className="w-full px-3 py-2 rounded-xl glass-panel text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                  />
+                </div>
+              )}
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-95 disabled:opacity-60 text-white font-bold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>Đăng Ký & Vào Trang Chủ</span>
+                <span>{isSubmitting ? "Đang tạo tài khoản..." : "Đăng Ký & Vào Trang Chủ"}</span>
               </button>
             </form>
           )}
@@ -469,7 +519,33 @@ export default function AuthView({
                 </button>
               </div>
 
-              {!recoveryInfo ? (
+              {firebaseActive ? (
+                <form onSubmit={handleFirebaseEmailReset} className="space-y-3">
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Nhập Email bạn đã đăng ký. Hệ thống Google Firebase sẽ gửi liên kết đặt lại mật khẩu trực tiếp về hộp thư của bạn.
+                  </p>
+                  <div>
+                    <label htmlFor="forgot-email" className="block text-xs font-semibold text-slate-300 mb-1">
+                      Email tài khoản Firebase
+                    </label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      value={forgotUsername}
+                      onChange={(e) => setForgotUsername(e.target.value)}
+                      placeholder="VD: ten@gmail.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl glass-panel text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 text-white font-bold text-sm shadow-lg active:scale-[0.99]"
+                  >
+                    {isSubmitting ? "Đang gửi email..." : "Gửi Email Đặt Lại Mật Khẩu"}
+                  </button>
+                </form>
+              ) : !recoveryInfo ? (
                 <form onSubmit={handleLookupRecovery} className="space-y-3">
                   <p className="text-xs text-slate-300 leading-relaxed">
                     Nhập tên đăng nhập hoặc email bạn đã đăng ký để hiển thị câu hỏi bảo mật khôi phục tài khoản.
@@ -563,7 +639,11 @@ export default function AuthView({
 
           <div className="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5 pt-1 border-t border-white/10">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Mật khẩu được mã hóa SHA-256 & hoạt động cả khi offline</span>
+            <span>
+              {firebaseActive
+                ? "Tài khoản đồng bộ trực tiếp qua Google Firebase Auth & Firestore"
+                : "Bảo mật SHA-256 (sẵn sàng gắn Google Firebase theo FIREBASE_SETUP_GUIDE.md)"}
+            </span>
           </div>
         </div>
       </div>

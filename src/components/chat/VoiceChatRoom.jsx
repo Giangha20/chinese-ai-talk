@@ -12,6 +12,7 @@ import AiOrb from "../audio/AiOrb.jsx";
 import TripleLineSubtitle from "./TripleLineSubtitle.jsx";
 import { speechService } from "../../services/speechService.js";
 import { sendChatMessage, DEFAULT_GEMINI_MODEL } from "../../services/aiService.js";
+import { getVoiceForPersona } from "../../data/scenariosData.js";
 import { convertToPinyin } from "../../services/pinyinService.js";
 import { progressService } from "../../services/progressService.js";
 import {
@@ -70,9 +71,6 @@ export default function VoiceChatRoom({
   currentPersona,
   allPersonas,
   onSelectPersona,
-  currentVoice,
-  allVoices,
-  onSelectVoice,
   hskLevel,
   onSelectHskLevel,
   settings,
@@ -80,6 +78,7 @@ export default function VoiceChatRoom({
   onResumeSavedSession,
   onWordLookup
 }) {
+  const personaVoice = getVoiceForPersona(currentPersona);
   const [orbState, setOrbState] = useState("idle"); // "idle" | "listening" | "thinking" | "speaking"
   const [sessionId, setSessionId] = useState(() => {
     const restored = loadActiveConversation(userName, currentPersona?.id, _scenario?.id || "");
@@ -101,12 +100,10 @@ export default function VoiceChatRoom({
   const [speechRate, setSpeechRate] = useState(1.0);
   const [inputText, setInputText] = useState("");
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
-  const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [showPersonaModal, setShowPersonaModal] = useState(false);
   const [showHskMenu, setShowHskMenu] = useState(false);
   const [lastErrorCorrection, setLastErrorCorrection] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
-  const [voiceGenderFilter, setVoiceGenderFilter] = useState("all");
   const [isContinuousMode, setIsContinuousMode] = useState(true);
   const [currentPlayingMsgId, setCurrentPlayingMsgId] = useState(null);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -141,15 +138,15 @@ export default function VoiceChatRoom({
   useEffect(() => {
     const first = messages[0];
     if (!first || first.role !== "assistant" || !first.zh) return;
-    const key = `${first.zh}|${currentVoice?.neuralVoiceId || currentVoice?.id || ""}|${speechRate}`;
+    const key = `${first.zh}|${personaVoice?.neuralVoiceId || personaVoice?.id || ""}|${speechRate}`;
     if (prefetchedGreetingRef.current === key) return;
     prefetchedGreetingRef.current = key;
     speechService.prefetch({
       text: first.zh,
-      voiceProfile: currentVoice,
+      voiceProfile: personaVoice,
       rate: speechRate
     });
-  }, [messages, currentVoice, speechRate]);
+  }, [messages, personaVoice, speechRate]);
 
   // Auto-scroll on new message
   useEffect(() => {
@@ -201,7 +198,7 @@ export default function VoiceChatRoom({
 
     speechService.speak({
       text,
-      voiceProfile: currentVoice,
+      voiceProfile: personaVoice,
       rate: speechRate,
       volume: (settings?.volume || 100) / 100,
       onStart: () => {
@@ -506,11 +503,6 @@ export default function VoiceChatRoom({
     setSavedSessions(listSavedSessions(userName));
   };
 
-  const filteredVoices = allVoices.filter(v => {
-    if (voiceGenderFilter === "all") return true;
-    return v.gender === voiceGenderFilter;
-  });
-
   const latestAiMessage = [...messages].reverse().find(m => m.role === "assistant");
 
   return (
@@ -639,19 +631,6 @@ export default function VoiceChatRoom({
             )}
           </div>
 
-          {/* Voice Switcher Button */}
-          <button
-            onClick={() => setShowVoiceModal(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold text-slate-200 active:scale-95"
-            title="Đổi giọng đọc AI"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-blue-400" />
-            <span className="truncate max-w-[74px] sm:max-w-none">
-              {currentVoice.name.split(" ")[0]} ({currentVoice.gender === "female" ? "Nữ" : "Nam"})
-            </span>
-            <ChevronDown className="w-3 h-3 text-slate-400" />
-          </button>
-
           {/* Save Conversation Button */}
           <button
             type="button"
@@ -723,7 +702,7 @@ export default function VoiceChatRoom({
           {orbState === "speaking" && (
             <div className="flex items-center gap-1.5 text-emerald-400 text-xs sm:text-sm font-semibold">
               <Volume2 className="w-3.5 h-3.5 animate-bounce" />
-              AI đang nói ({currentVoice.name.split(" ")[0]}) • Chạm để ngắt lời
+              AI đang nói ({currentPersona.name.split(" ")[0]}) • Chạm để ngắt lời
             </div>
           )}
           {orbState === "idle" && (
@@ -909,127 +888,6 @@ export default function VoiceChatRoom({
           </div>
         </form>
       </div>
-
-      {/* 12 Neural AI Voices Selection Modal */}
-      {showVoiceModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-          <div className="glass-panel w-full max-w-xl rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
-                  <Volume2 className="w-5 h-5 text-purple-400" />
-                  Thư Viện 12 Giọng Đọc AI Neural Nam & Nữ
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Giọng đọc thần kinh nhân tạo chuẩn xác, ngữ điệu tự nhiên như người bản xứ
-                </p>
-              </div>
-              <button
-                onClick={() => setShowVoiceModal(false)}
-                className="text-slate-400 hover:text-white text-base p-1.5 rounded-lg hover:bg-white/10"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Gender Filter Tabs */}
-            <div className="flex items-center gap-2 mb-3">
-              <button
-                onClick={() => setVoiceGenderFilter("all")}
-                className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all ${
-                  voiceGenderFilter === "all" ? "bg-purple-600 text-white" : "glass-pill text-slate-400 hover:text-white"
-                }`}
-              >
-                Tất cả (12)
-              </button>
-              <button
-                onClick={() => setVoiceGenderFilter("male")}
-                className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 ${
-                  voiceGenderFilter === "male" ? "bg-blue-600 text-white" : "glass-pill text-slate-400 hover:text-white"
-                }`}
-              >
-                <span>👨 Giọng Nam (6)</span>
-              </button>
-              <button
-                onClick={() => setVoiceGenderFilter("female")}
-                className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 ${
-                  voiceGenderFilter === "female" ? "bg-pink-600 text-white" : "glass-pill text-slate-400 hover:text-white"
-                }`}
-              >
-                <span>👩 Giọng Nữ (6)</span>
-              </button>
-            </div>
-
-            {/* Voices List */}
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-              {filteredVoices.map((v) => {
-                const isSelected = v.id === currentVoice.id;
-                return (
-                  <div
-                    key={v.id}
-                    className={`p-3 rounded-2xl border transition-all ${
-                      isSelected
-                        ? "bg-purple-900/40 border-purple-500/70 shadow-lg"
-                        : "glass-pill hover:bg-white/5 border-white/5"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base sm:text-lg">{v.gender === "female" ? "👩" : "👨"}</span>
-                        <div>
-                          <div className="font-bold text-slate-100 text-xs sm:text-sm">{v.name}</div>
-                          <div className="text-[10px] text-purple-300/80">{v.age} • Neural AI</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => {
-                            speechService.unlockAudio();
-                            speechService.speak({
-                              text: v.previewText,
-                              voiceProfile: v,
-                              rate: speechRate
-                            });
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-purple-300 font-semibold flex items-center gap-1 active:scale-95"
-                        >
-                          <Volume2 className="w-3.5 h-3.5" />
-                          Nghe thử
-                        </button>
-                        <button
-                          onClick={() => {
-                            onSelectVoice(v);
-                            setShowVoiceModal(false);
-                          }}
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 ${
-                            isSelected
-                              ? "bg-purple-600 text-white shadow-md shadow-purple-600/30"
-                              : "bg-purple-500/20 text-purple-300 hover:bg-purple-500/30"
-                          }`}
-                        >
-                          {isSelected ? "Đang chọn" : "Dùng giọng này"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {v.tags.map((tag, i) => (
-                        <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <p className="mt-1.5 text-[11px] text-slate-300/80 italic">
-                      "{v.previewVi}"
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Persona Selection Modal */}
       {showPersonaModal && (

@@ -97,12 +97,12 @@ export default function SettingsView({
     });
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
     setPwError("");
     setPwSuccess("");
     try {
-      changePassword({
+      await changePassword({
         currentPassword: currentPw,
         newPassword: newPw,
         confirmPassword: confirmPw
@@ -553,7 +553,11 @@ export default function SettingsView({
           )}
         </div>
 
-        {/* Change Password Form */}
+        {currentUser?.isOfflineMode ? (
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200 leading-relaxed">
+            Bạn đang dùng chế độ <span className="font-bold">Offline</span> trên ứng dụng iOS. Để sử dụng hoặc đổi mật khẩu tài khoản Google Firebase, hãy bấm nút <span className="font-bold">Đăng Xuất</span> bên dưới rồi đăng nhập / đăng ký tài khoản.
+          </div>
+        ) : (
         <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-2xl bg-black/20 border border-white/10">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
@@ -619,6 +623,7 @@ export default function SettingsView({
             </button>
           </div>
         </form>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="text-xs text-slate-300">

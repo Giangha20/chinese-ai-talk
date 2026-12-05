@@ -6,7 +6,7 @@ import {
   Users, MessageSquare, Play, Sparkles, Plus, 
   ArrowRight, Search, CheckCircle2, ChevronRight, Filter 
 } from "lucide-react";
-import { AI_PERSONAS, TOPIC_SCENARIOS } from "../../data/scenariosData.js";
+import { AI_PERSONAS, TOPIC_SCENARIOS, getVoiceForPersona } from "../../data/scenariosData.js";
 import { speechService } from "../../services/speechService.js";
 
 export default function PersonasScenariosView({
@@ -34,7 +34,7 @@ export default function PersonasScenariosView({
   const handlePreviewPersonaAudio = (persona) => {
     speechService.speak({
       text: persona.greetings.zh,
-      voiceProfile: { gender: persona.gender },
+      voiceProfile: getVoiceForPersona(persona),
       rate: 1.0
     });
   };

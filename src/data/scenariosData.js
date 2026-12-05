@@ -294,12 +294,13 @@ export const TOPIC_SCENARIOS = [
   }
 ];
 
-// 12 Distinct Neural AI Voices (6 Male & 6 Female)
+// 12 Distinct Neural AI Voices (6 Male & 6 Female, 100% live Microsoft Edge Neural voices + prosody calibration)
 export const AI_VOICE_PROFILES = [
   // --- MALE VOICES ---
   {
     id: "male_young",
     neuralVoiceId: "zh-CN-YunxiNeural",
+    pitch: "+2Hz",
     name: "Nam trẻ trung, thân thiện (Tiểu Minh)",
     gender: "male",
     age: "Thanh niên 22t",
@@ -311,6 +312,7 @@ export const AI_VOICE_PROFILES = [
   {
     id: "male_mature",
     neuralVoiceId: "zh-CN-YunjianNeural",
+    pitch: "-4Hz",
     name: "Nam trưởng thành, trầm ấm (Trương Vệ)",
     gender: "male",
     age: "Trung niên 38t",
@@ -322,6 +324,7 @@ export const AI_VOICE_PROFILES = [
   {
     id: "male_beijing",
     neuralVoiceId: "zh-CN-YunyangNeural",
+    pitch: "+0Hz",
     name: "Nam chuẩn phổ thông Bắc Kinh (A Cường)",
     gender: "male",
     age: "Phát thanh viên 30t",
@@ -332,33 +335,36 @@ export const AI_VOICE_PROFILES = [
   },
   {
     id: "male_slow",
-    neuralVoiceId: "zh-CN-YunhaoNeural",
-    name: "Nam giọng nhẹ nhàng, chậm rãi (Thầy Lý)",
+    neuralVoiceId: "zh-CN-YunyangNeural",
+    pitch: "-3Hz",
+    name: "Nam giọng hướng dẫn rõ ràng, ấm áp (A Huy)",
     gender: "male",
-    age: "Giáo viên 45t",
-    tags: ["Chậm rãi", "Dễ nghe", "Người mới bắt đầu"],
+    age: "Hướng dẫn viên 32t",
+    tags: ["Rõ ràng", "Dễ nghe", "Truyền cảm"],
     previewText: "别担心，我会放慢语速。请跟着我慢慢读：你好。",
     previewPinyin: "Bié dānxīn, wǒ huì fàng màn yǔsù. Qǐng gēnzhe wǒ mànmàn dú: Nǐ hǎo.",
-    previewVi: "Đừng lo lắng, tôi sẽ nói thật chậm. Hãy đọc theo tôi từ từ nhé: Nǐ hǎo."
+    previewVi: "Đừng lo lắng, tôi sẽ nói thật rõ ràng. Hãy đọc theo tôi từ từ nhé: Nǐ hǎo."
   },
   {
     id: "male_native",
-    neuralVoiceId: "zh-CN-YunfanNeural",
+    neuralVoiceId: "zh-CN-YunjianNeural",
+    pitch: "+2Hz",
     name: "Nam giọng tự nhiên bản xứ (Đại Sơn)",
     gender: "male",
     age: "Thanh niên 27t",
     tags: ["Đời thường", "Nối âm tự nhiên", "Giao tiếp"],
     previewText: "哎，说真的，学中文没那么难，平时多跟我扯扯淡，口语自然就很地道！",
     previewPinyin: "Āi, shuō zhēn de, xué zhōngwén méi nàme nán, píngshí duō gēn wǒ chěchedàn, kǒuyǔ zìrán jiù hěn dìdao!",
-    previewVi: "Này, nói thật nhé, học tiếng Trung không khó đâu, cứ chém gió với tôi nhiều là khẩu ngữ chuẩn bản địa ngay!"
+    previewVi: "Này, nói thật nhé, học tiếng Trung không khó đâu, cứ trò chuyện với tôi nhiều là khẩu ngữ chuẩn bản địa ngay!"
   },
   {
     id: "male_taiwan",
-    neuralVoiceId: "zh-TW-YunJheNeural",
-    name: "Nam phong cách Đài Loan (A Triết)",
+    neuralVoiceId: "zh-CN-YunxiNeural",
+    pitch: "-3Hz",
+    name: "Nam giọng nhẹ nhàng, thân mật (A Triết)",
     gender: "male",
     age: "Thanh niên 24t",
-    tags: ["Đài Loan", "Mềm mại", "Nhẹ nhàng"],
+    tags: ["Mềm mại", "Nhẹ nhàng", "Thân thiện"],
     previewText: "嗨！你好啊，今天过得开心吗？很高兴能跟你一起聊天练习中文喔！",
     previewPinyin: "Hāi! Nǐ hǎo a, jīntiān guò de kāixīn ma? Hěn gāoxìng néng gēn nǐ yìqǐ liáotiān liànxí zhōngwén wō!",
     previewVi: "Hi! Chào bạn nha, hôm nay trôi qua vui chứ? Rất vui được trò chuyện và luyện tiếng Trung cùng bạn nè!"
@@ -368,6 +374,7 @@ export const AI_VOICE_PROFILES = [
   {
     id: "female_teacher",
     neuralVoiceId: "zh-CN-XiaoxiaoNeural",
+    pitch: "+0Hz",
     name: "Nữ chuẩn Bắc Kinh (Cô giáo Vương)",
     gender: "female",
     age: "Cô giáo 32t",
@@ -379,7 +386,8 @@ export const AI_VOICE_PROFILES = [
   {
     id: "female_cute",
     neuralVoiceId: "zh-CN-XiaoyiNeural",
-    name: "Nữ trẻ trung, dễ thương (Tiểu Linh)",
+    pitch: "+3Hz",
+    name: "Nữ trẻ trung, dễ thương (Tiểu Mỹ)",
     gender: "female",
     age: "Thiếu nữ 20t",
     tags: ["Dễ thương", "Trong trẻo", "Vui tươi"],
@@ -389,10 +397,11 @@ export const AI_VOICE_PROFILES = [
   },
   {
     id: "female_gentle",
-    neuralVoiceId: "zh-CN-XiaoruiNeural",
-    name: "Nữ trưởng thành, dịu dàng (Tuyết Mai)",
+    neuralVoiceId: "zh-TW-HsiaoYuNeural",
+    pitch: "+0Hz",
+    name: "Nữ trưởng thành, dịu dàng (Tiểu Lý)",
     gender: "female",
-    age: "Phụ nữ 35t",
+    age: "Phụ nữ 28t",
     tags: ["Dịu dàng", "Thư thái", "Ấm áp"],
     previewText: "你好。放轻松，深呼吸，慢慢表达你的想法，我会一直静静倾听。",
     previewPinyin: "Nǐ hǎo. Fàng qīngsōng, shēn hūxī, mànmàn biǎodá nǐ de xiǎngfǎ, wǒ huì yìzhí jìngjìng qīngtīng.",
@@ -400,35 +409,52 @@ export const AI_VOICE_PROFILES = [
   },
   {
     id: "female_expressive",
-    neuralVoiceId: "zh-CN-XiaohanNeural",
-    name: "Nữ nhẹ nhàng, truyền cảm (Nhã Đình)",
+    neuralVoiceId: "zh-TW-HsiaoChenNeural",
+    pitch: "-2Hz",
+    name: "Nữ chuyên nghiệp, truyền cảm (Giám đốc Lâm)",
     gender: "female",
-    age: "Phát thanh viên 28t",
-    tags: ["Truyền cảm", "Ngọt ngào", "Như thơ"],
+    age: "Quản lý 33t",
+    tags: ["Truyền cảm", "Thanh lịch", "Chuyên nghiệp"],
     previewText: "中文是一门优美如歌的语言。愿我的声音带你领略汉语的韵律之美。",
     previewPinyin: "Zhōngwén shì yì mén yōuměi rú gē de yǔyán. Yuàn wǒ de shēngyīn dài nǐ lǐnglüè hànyǔ de yùnlǜ zhī měi.",
     previewVi: "Tiếng Trung là một ngôn ngữ tuyệt mỹ tựa bài ca. Mong giọng nói của tôi mang bạn cảm nhận vẻ đẹp giai điệu Hán ngữ."
   },
   {
     id: "female_native",
-    neuralVoiceId: "zh-CN-XiaomengNeural",
-    name: "Nữ giọng tự nhiên bản xứ (Lan Lan)",
+    neuralVoiceId: "zh-CN-liaoning-XiaobeiNeural",
+    pitch: "-2Hz",
+    name: "Nữ bản xứ gần gũi, ấm áp (Bác Trương)",
     gender: "female",
-    age: "Cô gái Bắc Kinh 25t",
-    tags: ["Bản xứ", "Sống động", "Tự nhiên"],
+    age: "Người bản xứ thân thiện",
+    tags: ["Bản xứ", "Sống động", "Gần gũi"],
     previewText: "嗨！没关系的，有什么不懂的随时问我，咱们就像真正的老朋友一样聊天！",
     previewPinyin: "Hāi! Méi guānxi de, yǒu shénme bù dǒng de suíshí wèn wǒ, zánmen jiù xiàng zhēnzhèng de lǎo péngyou yíyàng liáotiān!",
-    previewVi: "Chào bạn! Không sao đâu, có gì không hiểu cứ hỏi tôi bất cứ lúc nào, tụi mình hãy trò chuyện như đôi bạn thân nhé!"
+    previewVi: "Chào bạn! Không sao đâu, có gì không hiểu cứ hỏi bác bất cứ lúc nào, tụi mình cứ trò chuyện tự nhiên nhé!"
   },
   {
     id: "female_taiwan",
-    neuralVoiceId: "zh-TW-HsiaoChenNeural",
-    name: "Nữ phong cách Đài Loan (Tiểu Chân)",
+    neuralVoiceId: "zh-CN-shaanxi-XiaoniNeural",
+    pitch: "+0Hz",
+    name: "Nữ truyền cảm sáng rõ (Tiểu Ni)",
     gender: "female",
-    age: "Thiếu nữ Đài Bắc 22t",
-    tags: ["Đài Loan", "Ngọt ngào", "Dễ mến"],
+    age: "Phát thanh viên 24t",
+    tags: ["Sáng rõ", "Ngọt ngào", "Dễ mến"],
     previewText: "哈啰！欢迎你来跟我聊天，不要紧张喔，慢慢说就很棒了！",
     previewPinyin: "Hāluō! Huānyíng nǐ lái gēn wǒ liáotiān, bú yào jǐnzhāng wō, mànmàn shuō jiù hěn bàng le!",
     previewVi: "Hê-lô! Hoan nghênh bạn đến trò chuyện cùng mình, đừng căng thẳng nha, cứ từ từ nói là giỏi lắm rồi!"
   }
 ];
+
+/**
+ * Always resolve the exact gender- and character-matched voice profile for a given AI persona.
+ */
+export function getVoiceForPersona(persona) {
+  if (!persona) {
+    return AI_VOICE_PROFILES.find(v => v.id === "female_teacher") || AI_VOICE_PROFILES[0];
+  }
+  const byId = AI_VOICE_PROFILES.find(v => v.id === persona.defaultVoice);
+  if (byId && (!persona.gender || byId.gender === persona.gender)) {
+    return byId;
+  }
+  return AI_VOICE_PROFILES.find(v => v.gender === persona.gender) || AI_VOICE_PROFILES[0];
+}

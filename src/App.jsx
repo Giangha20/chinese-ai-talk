@@ -18,9 +18,9 @@ import SmartDictionaryModal from "./components/dictionary/SmartDictionaryModal.j
 import SettingsView from "./components/settings/SettingsView.jsx";
 
 // Data & Services
-import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
+import { AI_PERSONAS, AI_VOICE_PROFILES, getVoiceForPersona } from "./data/scenariosData.js";
 import { DEFAULT_GEMINI_MODEL } from "./services/aiService.js";
-import { getCurrentUser, logoutUser } from "./services/authService.js";
+import { getCurrentUser, logoutUser, subscribeFirebaseAuth } from "./services/authService.js";
 import { activateSavedSession } from "./services/chatHistoryService.js";
 import { progressService } from "./services/progressService.js";
 
@@ -66,9 +66,16 @@ export default function App() {
 
   const [currentVoice, setCurrentVoice] = useState(() => {
     const found = AI_VOICE_PROFILES.find(v => v.id === settings?.voiceId);
-    return found || AI_VOICE_PROFILES[0];
+    return found || getVoiceForPersona(AI_PERSONAS[0]);
   });
   const [themeMode, setThemeMode] = useState(settings?.theme || "dark");
+
+  // Keep Firebase Auth state synced if enabled
+  useEffect(() => {
+    return subscribeFirebaseAuth((fbUser) => {
+      if (fbUser) setCurrentUser(fbUser);
+    });
+  }, []);
 
   // Keep progressService synchronized with active learner name
   useEffect(() => {
@@ -134,7 +141,10 @@ export default function App() {
     setScenario(scenario);
     if (scenario.personaId) {
       const p = AI_PERSONAS.find(x => x.id === scenario.personaId);
-      if (p) setCurrentPersona(p);
+      if (p) {
+        setCurrentPersona(p);
+        setCurrentVoice(getVoiceForPersona(p));
+      }
     }
     setActiveTab("chat");
   };
@@ -142,6 +152,7 @@ export default function App() {
   const handleSelectPersona = (persona) => {
     setScenario(null);
     setCurrentPersona(persona);
+    setCurrentVoice(getVoiceForPersona(persona));
     setActiveTab("chat");
   };
 
@@ -155,8 +166,8 @@ export default function App() {
     setActiveTab("home");
   };
 
-  const handleLogout = () => {
-    logoutUser();
+  const handleLogout = async () => {
+    await logoutUser();
     setCurrentUser(null);
     setActiveTab("home");
   };
@@ -335,9 +346,6 @@ export default function App() {
             currentPersona={currentPersona}
             allPersonas={AI_PERSONAS}
             onSelectPersona={handleSelectPersona}
-            currentVoice={currentVoice}
-            allVoices={AI_VOICE_PROFILES}
-            onSelectVoice={handleSelectVoiceProfile}
             hskLevel={settings?.hskLevel || "HSK 2"}
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             settings={settings}

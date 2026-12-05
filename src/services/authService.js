@@ -1,5 +1,22 @@
-// Offline-First Authentication & Account Recovery Service
-// Salted SHA-256 hashing works across HTTPS, localhost, Capacitor iOS WKWebView offline & Node tests
+// Hybrid Google Firebase Authentication & Offline-First SHA-256 Account Service
+// Uses Firebase Auth + Cloud Firestore when firebaseConfig is provided; falls back cleanly to local SHA-256 & iOS Offline guest mode
+
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  updateProfile,
+  updatePassword,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  onAuthStateChanged
+} from "firebase/auth";
+import { doc, setDoc, getDoc } from "firebase/firestore";
+import { getFirebaseServices, isFirebaseConfigured } from "../config/firebaseConfig.js";
 
 const USERS_STORAGE_KEY = "chinese_ai_auth_users";
 const SESSION_STORAGE_KEY = "chinese_ai_auth_session";
@@ -140,7 +157,10 @@ function sanitizePublicUser(user) {
     id: user.id,
     username: user.username,
     displayName: user.displayName,
-    securityQuestion: user.securityQuestion,
+    email: user.email || (String(user.username || "").includes("@") ? user.username : ""),
+    provider: user.provider || "local",
+    isOfflineMode: Boolean(user.isOfflineMode),
+    securityQuestion: user.securityQuestion || SECURITY_QUESTIONS[0],
     createdAt: user.createdAt,
     updatedAt: user.updatedAt
   };
@@ -152,6 +172,10 @@ function persistSession(user, remember = true) {
   const payload = JSON.stringify({
     userId: user.id,
     username: user.username,
+    displayName: user.displayName,
+    email: user.email || "",
+    provider: user.provider || "local",
+    isOfflineMode: Boolean(user.isOfflineMode),
     signedInAt: Date.now()
   });
 
@@ -177,6 +201,58 @@ function validatePassword(password, confirmPassword) {
   }
 }
 
+function mapFirebaseError(err) {
+  const code = err?.code || "";
+  switch (code) {
+    case "auth/email-already-in-use":
+      return "Email này đã được đăng ký trên Firebase. Vui lòng đăng nhập.";
+    case "auth/invalid-email":
+      return "Địa chỉ Email không đúng định dạng.";
+    case "auth/weak-password":
+      return "Mật khẩu Firebase cần tối thiểu 6 ký tự.";
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+      return "Sai Email hoặc mật khẩu.";
+    case "auth/too-many-requests":
+      return "Thao tác quá nhanh nhiều lần. Vui lòng đợi vài phút rồi thử lại.";
+    case "auth/network-request-failed":
+      return "Lỗi kết nối mạng đến Google Firebase. Vui lòng kiểm tra Wi-Fi/4G.";
+    case "auth/requires-recent-login":
+      return "Vui lòng đăng xuất và đăng nhập lại rồi thử đổi mật khẩu.";
+    default:
+      return err?.message || "Lỗi xác thực Firebase.";
+  }
+}
+
+/**
+ * Only returns true when running inside the compiled Capacitor iOS/Android native IPA/APK bundle.
+ * Returns false on Web browsers (Vercel / localhost).
+ */
+export function isNativeIosApp() {
+  if (typeof window === "undefined") return false;
+  const proto = window.location?.protocol || "";
+  return proto === "capacitor:" || proto === "ionic:" || proto === "file:" || Boolean(window.Capacitor?.isNativePlatform?.());
+}
+
+export function isFirebaseEnabled() {
+  return isFirebaseConfigured();
+}
+
+export function enterOfflineGuestMode() {
+  const guest = {
+    id: "offline-guest",
+    username: "offline",
+    displayName: "Học Offline",
+    provider: "offline",
+    isOfflineMode: true,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  persistSession(guest, true);
+  return sanitizePublicUser(guest);
+}
+
 export function listAccountSummaries() {
   return loadUsersRaw().map(u => ({
     id: u.id,
@@ -193,6 +269,24 @@ export function getCurrentUser() {
 
   try {
     const session = JSON.parse(raw);
+    if (session?.isOfflineMode && isNativeIosApp()) {
+      return sanitizePublicUser({
+        id: "offline-guest",
+        username: "offline",
+        displayName: session.displayName || "Học Offline",
+        provider: "offline",
+        isOfflineMode: true
+      });
+    }
+    if (session?.provider === "firebase" && session?.userId) {
+      return sanitizePublicUser({
+        id: session.userId,
+        username: session.username || session.email,
+        email: session.email || session.username,
+        displayName: session.displayName || "Học Viên",
+        provider: "firebase"
+      });
+    }
     const users = loadUsersRaw();
     const matched = users.find(
       u => u.id === session.userId || u.username === normalizeUsername(session.username)
@@ -203,13 +297,39 @@ export function getCurrentUser() {
   }
 }
 
-export function registerUser({
+export function subscribeFirebaseAuth(callback) {
+  const fb = getFirebaseServices();
+  if (!fb) return () => {};
+  return onAuthStateChanged(fb.auth, async (fbUser) => {
+    if (!fbUser) return;
+    let displayName = fbUser.displayName || "";
+    try {
+      const snap = await getDoc(doc(fb.db, "users", fbUser.uid));
+      if (snap.exists() && snap.data()?.displayName) {
+        displayName = snap.data().displayName;
+      }
+    } catch {
+      // Ignore Firestore offline read warn
+    }
+    const publicUser = sanitizePublicUser({
+      id: fbUser.uid,
+      username: fbUser.email,
+      email: fbUser.email,
+      displayName: displayName || fbUser.email?.split("@")[0] || "Học Viên",
+      provider: "firebase"
+    });
+    persistSession(publicUser, true);
+    callback?.(publicUser);
+  });
+}
+
+export async function registerUser({
   displayName,
   username,
   password,
   confirmPassword,
   securityQuestion = SECURITY_QUESTIONS[0],
-  securityAnswer,
+  securityAnswer = "",
   remember = true
 }) {
   const cleanDisplay = String(displayName || "").trim();
@@ -219,10 +339,52 @@ export function registerUser({
   if (cleanDisplay.length < 2) {
     throw new Error("Vui lòng nhập tên hiển thị ít nhất 2 ký tự.");
   }
+  validatePassword(password, confirmPassword);
+
+  const fb = getFirebaseServices();
+  if (fb) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanUser)) {
+      throw new Error("Vui lòng nhập Email hợp lệ (VD: ten@gmail.com) để lưu tài khoản lên Google Firebase.");
+    }
+    try {
+      await setPersistence(fb.auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      const cred = await createUserWithEmailAndPassword(fb.auth, cleanUser, password);
+      await updateProfile(cred.user, { displayName: cleanDisplay });
+      const nowIso = new Date().toISOString();
+      try {
+        await setDoc(doc(fb.db, "users", cred.user.uid), {
+          uid: cred.user.uid,
+          email: cleanUser,
+          displayName: cleanDisplay,
+          hskLevel: "HSK 2",
+          provider: "firebase",
+          createdAt: nowIso,
+          updatedAt: nowIso
+        });
+      } catch (fsErr) {
+        console.warn("Firestore profile save skipped:", fsErr?.message || fsErr);
+      }
+
+      const publicUser = sanitizePublicUser({
+        id: cred.user.uid,
+        username: cleanUser,
+        email: cleanUser,
+        displayName: cleanDisplay,
+        provider: "firebase",
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      persistSession(publicUser, remember);
+      return publicUser;
+    } catch (err) {
+      throw new Error(mapFirebaseError(err));
+    }
+  }
+
+  // Local SHA-256 fallback when Firebase config hasn't been attached yet
   if (!/^[a-z0-9._@-]{3,50}$/.test(cleanUser)) {
     throw new Error("Tên đăng nhập / Email phải dài 3–50 ký tự (chữ không dấu, số, @, ., _, -).");
   }
-  validatePassword(password, confirmPassword);
   if (cleanAnswer.length < 2) {
     throw new Error("Vui lòng nhập từ khóa bảo mật (tối thiểu 2 ký tự) để dùng khi quên mật khẩu.");
   }
@@ -237,6 +399,7 @@ export function registerUser({
     id: `usr-${now}-${Math.random().toString(36).slice(2, 6)}`,
     username: cleanUser,
     displayName: cleanDisplay,
+    provider: "local",
     passwordHash: hashWithSalt(password),
     securityQuestion: String(securityQuestion || SECURITY_QUESTIONS[0]).trim(),
     securityAnswerHash: hashWithSalt(cleanAnswer),
@@ -249,10 +412,43 @@ export function registerUser({
   return sanitizePublicUser(newUser);
 }
 
-export function loginUser({ username, password, remember = true }) {
+export async function loginUser({ username, password, remember = true }) {
   const cleanUser = normalizeUsername(username);
   if (!cleanUser || !password) {
-    throw new Error("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.");
+    throw new Error("Vui lòng nhập đầy đủ Email / tài khoản và mật khẩu.");
+  }
+
+  const fb = getFirebaseServices();
+  if (fb) {
+    try {
+      await setPersistence(fb.auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      const cred = await signInWithEmailAndPassword(fb.auth, cleanUser, password);
+      let displayName = cred.user.displayName || cleanUser.split("@")[0];
+      try {
+        const snap = await getDoc(doc(fb.db, "users", cred.user.uid));
+        if (snap.exists() && snap.data()?.displayName) {
+          displayName = snap.data().displayName;
+        }
+        await setDoc(
+          doc(fb.db, "users", cred.user.uid),
+          { lastLoginAt: new Date().toISOString() },
+          { merge: true }
+        );
+      } catch {
+        // Ignore offline Firestore read/write warnings
+      }
+      const publicUser = sanitizePublicUser({
+        id: cred.user.uid,
+        username: cred.user.email || cleanUser,
+        email: cred.user.email || cleanUser,
+        displayName,
+        provider: "firebase"
+      });
+      persistSession(publicUser, remember);
+      return publicUser;
+    } catch (err) {
+      throw new Error(mapFirebaseError(err));
+    }
   }
 
   const users = loadUsersRaw();
@@ -265,11 +461,36 @@ export function loginUser({ username, password, remember = true }) {
   return sanitizePublicUser(matched);
 }
 
-export function logoutUser() {
+export async function logoutUser() {
   const ss = getSessionStorageSafe();
   const ls = getLocalStorageSafe();
   if (ss) ss.removeItem(SESSION_STORAGE_KEY);
   if (ls) ls.removeItem(SESSION_STORAGE_KEY);
+  const fb = getFirebaseServices();
+  if (fb) {
+    try {
+      await signOut(fb.auth);
+    } catch {
+      // Ignore Firebase signOut offline error
+    }
+  }
+}
+
+export async function sendFirebasePasswordReset(email) {
+  const cleanEmail = normalizeUsername(email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error("Vui lòng nhập đúng Email đã đăng ký (VD: ten@gmail.com).");
+  }
+  const fb = getFirebaseServices();
+  if (!fb) {
+    throw new Error("Chưa cấu hình Firebase.");
+  }
+  try {
+    await sendPasswordResetEmail(fb.auth, cleanEmail);
+    return { sent: true, email: cleanEmail };
+  } catch (err) {
+    throw new Error(mapFirebaseError(err));
+  }
 }
 
 export function getAccountRecoveryQuestion(username) {
@@ -327,24 +548,36 @@ export function resetPasswordWithRecovery({
   return sanitizePublicUser(updatedUser);
 }
 
-export function changePassword({ currentPassword, newPassword, confirmPassword }) {
+export async function changePassword({ currentPassword, newPassword, confirmPassword }) {
   const current = getCurrentUser();
-  if (!current) {
-    throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  if (!current || current.isOfflineMode) {
+    throw new Error("Vui lòng đăng nhập tài khoản để đổi mật khẩu.");
   }
   if (!currentPassword) {
     throw new Error("Vui lòng nhập mật khẩu hiện tại.");
+  }
+
+  validatePassword(newPassword, confirmPassword);
+  if (currentPassword === newPassword) {
+    throw new Error("Mật khẩu mới phải khác mật khẩu hiện tại.");
+  }
+
+  const fb = getFirebaseServices();
+  if (fb && fb.auth.currentUser && current.provider === "firebase") {
+    try {
+      const cred = EmailAuthProvider.credential(fb.auth.currentUser.email, currentPassword);
+      await reauthenticateWithCredential(fb.auth.currentUser, cred);
+      await updatePassword(fb.auth.currentUser, newPassword);
+      return current;
+    } catch (err) {
+      throw new Error(mapFirebaseError(err));
+    }
   }
 
   const users = loadUsersRaw();
   const idx = users.findIndex(u => u.id === current.id);
   if (idx < 0 || !verifyHash(currentPassword, users[idx].passwordHash)) {
     throw new Error("Mật khẩu hiện tại không đúng.");
-  }
-
-  validatePassword(newPassword, confirmPassword);
-  if (currentPassword === newPassword) {
-    throw new Error("Mật khẩu mới phải khác mật khẩu hiện tại.");
   }
 
   const updatedUser = {

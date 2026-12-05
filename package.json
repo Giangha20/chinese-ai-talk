@@ -17,6 +17,7 @@
     "@capacitor/core": "8.6.0",
     "@capacitor/ios": "8.6.0",
     "canvas-confetti": "^1.9.4",
+    "firebase": "^13.4.0",
     "lucide-react": "^1.84.0",
     "msedge-tts": "^2.1.1",
     "pinyin-pro": "^3.29.5",

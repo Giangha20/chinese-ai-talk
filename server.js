@@ -32,32 +32,32 @@ const MIME_TYPES = {
   ".wav": "audio/wav"
 };
 
-// Available Neural Voices Mapping
+// Available Neural Voices Mapping (100% live Microsoft Edge Neural voices + prosody calibration)
 const NEURAL_VOICES = {
-  "male_young": "zh-CN-YunxiNeural",       // Nam trẻ trung, năng động (Tiểu Minh)
-  "male_mature": "zh-CN-YunjianNeural",     // Nam trầm ấm, trưởng thành (Trương Vệ)
-  "male_beijing": "zh-CN-YunyangNeural",    // Nam chuẩn Bắc Kinh, phát thanh viên
-  "male_slow": "zh-CN-YunhaoNeural",        // Nam chậm rãi, ôn hòa (Thầy Lý)
-  "male_native": "zh-CN-YunfanNeural",      // Nam bản xứ đời thường (Đại Sơn)
-  "male_taiwan": "zh-TW-YunJheNeural",      // Nam Đài Loan tự nhiên
-  "female_teacher": "zh-CN-XiaoxiaoNeural", // Nữ chuẩn Bắc Kinh (Cô giáo Vương)
-  "female_cute": "zh-CN-XiaoyiNeural",      // Nữ trẻ trung dễ thương (Tiểu Linh)
-  "female_gentle": "zh-CN-XiaoruiNeural",   // Nữ dịu dàng, ấm áp (Tuyết Mai)
-  "female_expressive": "zh-CN-XiaohanNeural",// Nữ truyền cảm, ngọt ngào (Nhã Đình)
-  "female_native": "zh-CN-XiaomengNeural",  // Nữ bản xứ tự nhiên (Lan Lan)
-  "female_taiwan": "zh-TW-HsiaoChenNeural"  // Nữ Đài Loan ngọt ngào
+  "male_young": { voice: "zh-CN-YunxiNeural", pitch: "+2Hz" },       // Nam trẻ trung, năng động (Tiểu Minh)
+  "male_mature": { voice: "zh-CN-YunjianNeural", pitch: "-4Hz" },    // Nam trầm ấm, trưởng thành (Quản lý Trương)
+  "male_beijing": { voice: "zh-CN-YunyangNeural", pitch: "+0Hz" },   // Nam chuẩn Bắc Kinh, phát thanh viên (Đồng nghiệp Trần)
+  "male_slow": { voice: "zh-CN-YunyangNeural", pitch: "-3Hz" },      // Nam hướng dẫn rõ ràng, ấm áp (A Huy)
+  "male_native": { voice: "zh-CN-YunjianNeural", pitch: "+2Hz" },    // Nam bản xứ đời thường (Đại Sơn)
+  "male_taiwan": { voice: "zh-CN-YunxiNeural", pitch: "-3Hz" },      // Nam nhẹ nhàng, thân mật (A Triết)
+  "female_teacher": { voice: "zh-CN-XiaoxiaoNeural", pitch: "+0Hz" },// Nữ chuẩn Bắc Kinh (Cô giáo Vương)
+  "female_cute": { voice: "zh-CN-XiaoyiNeural", pitch: "+3Hz" },     // Nữ trẻ trung dễ thương (Tiểu Mỹ)
+  "female_gentle": { voice: "zh-TW-HsiaoYuNeural", pitch: "+0Hz" },  // Nữ dịu dàng, chu đáo (Tiểu Lý)
+  "female_expressive": { voice: "zh-TW-HsiaoChenNeural", pitch: "-2Hz" }, // Nữ truyền cảm, thanh lịch (Giám đốc Lâm)
+  "female_native": { voice: "zh-CN-liaoning-XiaobeiNeural", pitch: "-2Hz" }, // Nữ bản xứ gần gũi (Bác Trương)
+  "female_taiwan": { voice: "zh-CN-shaanxi-XiaoniNeural", pitch: "+0Hz" }   // Nữ sáng rõ, dễ mến (Tiểu Ni)
 };
 
 // Global In-Memory TTS Cache (Shared across all requests, 1ms latency on cache hits)
 const ttsMemoryCache = new Map();
 
-// Active Connection Pool for 12 Neural Voices (Reuses active WebSocket connections)
+// Active Connection Pool for Neural Voices (Reuses active WebSocket connections)
 const ttsPool = new Map();
 
 function getOrCreateTts(voiceName) {
   if (!ttsPool.has(voiceName)) {
     const tts = new MsEdgeTTS();
-    const ready = tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, {
+    const ready = tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3, {
       wordBoundaryEnabled: true,
       sentenceBoundaryEnabled: true
     }).then(() => tts).catch(err => {
@@ -87,12 +87,14 @@ function sendRecording(res, recording, timed, voiceName, cacheStatus) {
 async function serveSpeech(url, res) {
   const text = url.searchParams.get("text") || "你好";
   const voiceKey = url.searchParams.get("voice") || "female_teacher";
-  const voiceName = NEURAL_VOICES[voiceKey] || voiceKey;
+  const mapped = NEURAL_VOICES[voiceKey];
+  const voiceName = mapped?.voice || voiceKey;
+  const pitch = url.searchParams.get("pitch") || mapped?.pitch || "+0Hz";
   const rateNum = Number(url.searchParams.get("rate") || 1);
   const rate = Number.isFinite(rateNum) ? Math.max(0.5, Math.min(2, rateNum)) : 1;
   const percent = Math.round((rate - 1) * 100);
   const timed = url.searchParams.get("timings") === "1";
-  const cacheKey = JSON.stringify([voiceName, percent, text]);
+  const cacheKey = JSON.stringify([voiceName, percent, pitch, text]);
   const cached = ttsMemoryCache.get(cacheKey);
   if (cached) return sendRecording(res, cached, timed, voiceName, "HIT");
 
@@ -100,7 +102,8 @@ async function serveSpeech(url, res) {
     const tts = await getOrCreateTts(voiceName);
     const ssmlText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const { audioStream, metadataStream } = tts.toStream(ssmlText, {
-      rate: `${percent >= 0 ? "+" : ""}${percent}%`
+      rate: `${percent >= 0 ? "+" : ""}${percent}%`,
+      pitch
     });
     const events = [];
     // msedge-tts emits one JSON envelope per data event and closes metadata with the audio.

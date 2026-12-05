@@ -372,12 +372,27 @@ class SpeechService {
     return this.offlineManifestPromise;
   }
 
-  async getOfflineAudioUrl(text) {
+  async getOfflineAudioUrl(text, voiceProfile = null) {
     const manifest = await this.loadOfflineManifest();
     if (!manifest) return null;
     const clean = String(text || "").trim();
-    const file = manifest[clean] || manifest[clean.replace(/[。？！?!.]+$/g, "")];
-    return file ? `/offline-audio/${file}` : null;
+    const noPunct = clean.replace(/[。？！?!.]+$/g, "");
+    const neuralId = voiceProfile?.neuralVoiceId || "";
+    const profileId = voiceProfile?.id || "";
+    const gender = voiceProfile?.gender || "";
+    const candidates = [
+      neuralId ? `${neuralId}::${clean}` : "",
+      neuralId ? `${neuralId}::${noPunct}` : "",
+      profileId ? `${profileId}::${clean}` : "",
+      gender ? `${gender}::${clean}` : "",
+      gender ? `${gender}::${noPunct}` : "",
+      clean,
+      noPunct
+    ].filter(Boolean);
+    for (const key of candidates) {
+      if (manifest[key]) return `/offline-audio/${manifest[key]}`;
+    }
+    return null;
   }
 
   /**
@@ -448,13 +463,18 @@ class SpeechService {
    * Resolve consistent Edge Neural voice key and /api/tts URL across playback and prefetch.
    */
   resolveVoiceKey(voiceProfile) {
-    return voiceProfile?.neuralVoiceId || voiceProfile?.id || "female_teacher";
+    if (voiceProfile?.neuralVoiceId) return voiceProfile.neuralVoiceId;
+    if (voiceProfile?.id) return voiceProfile.id;
+    return voiceProfile?.gender === "male" ? "male_young" : "female_teacher";
   }
 
-  buildTtsUrl(text, voiceKey, rate = 1.0, timings = false) {
+  buildTtsUrl(text, voiceKey, rate = 1.0, timings = false, voiceProfile = null) {
     const serverBase = this.getServerBaseUrl();
     const prefix = serverBase ? `${serverBase}` : "";
-    const base = `${prefix}/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    let base = `${prefix}/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceKey)}&rate=${rate}`;
+    if (voiceProfile?.pitch) {
+      base += `&pitch=${encodeURIComponent(voiceProfile.pitch)}`;
+    }
     return timings ? `${base}&timings=1` : base;
   }
 
@@ -472,7 +492,7 @@ class SpeechService {
     }
 
     const voiceKey = this.resolveVoiceKey(voiceProfile);
-    const url = this.buildTtsUrl(cleanText, voiceKey, rate, true);
+    const url = this.buildTtsUrl(cleanText, voiceKey, rate, true, voiceProfile);
     fetch(url, { signal: AbortSignal.timeout(2500) }).catch(() => {});
   }
 
@@ -518,9 +538,9 @@ class SpeechService {
     const voiceKey = this.resolveVoiceKey(voiceProfile);
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
-    // Inside standalone Capacitor iOS IPA (no local Node server), prioritize bundled ~30MB Edge Neural MP3 pack!
+    // Inside standalone Capacitor iOS IPA (no local Node server), prioritize bundled offline Edge Neural MP3 pack!
     if (this.isNativeApp() && !this.getServerBaseUrl()) {
-      this.getOfflineAudioUrl(cleanText)
+      this.getOfflineAudioUrl(cleanText, voiceProfile)
         .then((offlineUrl) => {
           if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
           if (offlineUrl) {
@@ -563,7 +583,7 @@ class SpeechService {
     }
 
     // Standalone preview / single phrase playback via shared mobile-unlocked <audio>
-    const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false);
+    const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false, voiceProfile);
     const audio = this.getSharedAudio() || new Audio();
     audio.onplay = null;
     audio.ontimeupdate = null;
@@ -804,7 +824,7 @@ class SpeechService {
       }
       if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
       console.warn("Timed Neural TTS checking offline bundle then Web Speech API:", err?.message || err);
-      const offlineUrl = await this.getOfflineAudioUrl(text).catch(() => null);
+      const offlineUrl = await this.getOfflineAudioUrl(text, voiceProfile).catch(() => null);
       if (offlineUrl && this.activeSpeechId === speechId && this.isSpeaking) {
         try {
           await this.playOfflineBundledAudio(offlineUrl, { text, rate, volume, onStart, onBoundary, onEnd, speechId });
@@ -841,11 +861,11 @@ class SpeechService {
     audio.onerror = null;
 
     const voiceKey = this.resolveVoiceKey(voiceProfile);
-    const primaryUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false);
+    const primaryUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false, voiceProfile);
     const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
 
     if (this.isNativeApp() && !this.getServerBaseUrl()) {
-      this.getOfflineAudioUrl(cleanText)
+      this.getOfflineAudioUrl(cleanText, voiceProfile)
         .then((offlineUrl) => {
           if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
           if (offlineUrl) {
@@ -1082,16 +1102,26 @@ class SpeechService {
           v.name.includes("Kangkang") || 
           v.name.includes("Danny") ||
           v.name.includes("Yun") ||
-          v.name.includes("Zhiwei")
+          v.name.includes("Zhiwei") ||
+          v.name.includes("Li-Mu") ||
+          v.name.includes("Yu-shu") ||
+          v.name.includes("WanLung")
         );
         utterance.voice = maleVoice || zhVoices[0];
+        if (!maleVoice) {
+          utterance.pitch = Math.min(0.84, targetPitch);
+        }
       } else {
         const femaleVoice = zhVoices.find(v => 
           v.name.toLowerCase().includes("female") || 
           v.name.includes("Huihui") || 
           v.name.includes("Yaoyao") || 
           v.name.includes("Xiao") ||
-          v.name.includes("Ting-Ting")
+          v.name.includes("Ting-Ting") ||
+          v.name.includes("Tingting") ||
+          v.name.includes("Meijia") ||
+          v.name.includes("Lili") ||
+          v.name.includes("Hsiao")
         );
         utterance.voice = femaleVoice || zhVoices[0];
       }
