@@ -5,8 +5,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   Mic, Square, Pause, RefreshCw, Send, 
   Sparkles, AlertCircle, Volume2, ChevronDown, 
-  CheckCircle2, User, Gauge, History, Save,
-  Trash2, Download, Copy, Check, Search
+  CheckCircle2, User, Gauge
 } from "lucide-react";
 import AiOrb from "../audio/AiOrb.jsx";
 import TripleLineSubtitle from "./TripleLineSubtitle.jsx";
@@ -19,13 +18,7 @@ import {
   createChatSessionId,
   loadActiveConversation,
   saveConversationTurn,
-  saveConversationSnapshot,
-  startFreshActiveThread,
-  activateSavedSession,
-  listSavedSessions,
-  deleteSavedSession,
-  clearLearnerChatHistory,
-  formatConversationTranscript
+  startFreshActiveThread
 } from "../../services/chatHistoryService.js";
 
 let chatIdSeq = 0;
@@ -75,7 +68,6 @@ export default function VoiceChatRoom({
   onSelectHskLevel,
   settings,
   onOpenPronunciationDrill,
-  onResumeSavedSession,
   onWordLookup
 }) {
   const personaVoice = getVoiceForPersona(currentPersona);
@@ -90,11 +82,6 @@ export default function VoiceChatRoom({
     const initMsg = buildGreetingMessage(currentPersona, userName, _scenario);
     return initMsg ? [initMsg] : [];
   });
-  const [savedSessions, setSavedSessions] = useState(() => listSavedSessions(userName));
-  const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [historySearch, setHistorySearch] = useState("");
-  const [saveFeedback, setSaveFeedback] = useState("");
-  const [copiedSessionId, setCopiedSessionId] = useState("");
   const [currentInterim, setCurrentInterim] = useState("");
   const [highlightCue, setHighlightCue] = useState(null);
   const [speechRate, setSpeechRate] = useState(1.0);
@@ -303,7 +290,6 @@ export default function VoiceChatRoom({
     if (savedId && savedId !== targetSessionId) {
       setSessionId(savedId);
     }
-    setSavedSessions(listSavedSessions(userName));
   };
 
   // Submit User Message (either from Voice STT or Text Input)
@@ -411,73 +397,6 @@ export default function VoiceChatRoom({
     handleUserSubmitted(inputText.trim(), false);
   };
 
-  const handleSaveConversation = () => {
-    const { sessions } = saveConversationSnapshot({
-      userName,
-      sessionId,
-      persona: currentPersona,
-      scenario: _scenario,
-      hskLevel,
-      messages
-    });
-    setSavedSessions(sessions);
-    setSaveFeedback("Đã lưu lịch sử!");
-    setTimeout(() => setSaveFeedback(""), 2200);
-  };
-
-  const handleOpenSavedSession = (savedSession) => {
-    if (!savedSession) return;
-    setShowHistoryModal(false);
-    const samePersona = savedSession.personaId === currentPersona?.id;
-    const sameScenario = (savedSession.scenarioId || "") === (_scenario?.id || "");
-    if (samePersona && sameScenario) {
-      const restored = activateSavedSession(userName, savedSession);
-      setSessionId(restored?.sessionId || savedSession.id);
-      setMessages(restored?.messages || savedSession.messages);
-      setLastErrorCorrection(null);
-      return;
-    }
-    if (onResumeSavedSession) {
-      onResumeSavedSession(savedSession);
-    }
-  };
-
-  const handleCopySession = async (session) => {
-    const text = formatConversationTranscript(session, userName);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedSessionId(session.id);
-      setTimeout(() => setCopiedSessionId(""), 2000);
-    } catch {
-      // Fallback ignored on restricted webviews
-    }
-  };
-
-  const handleDownloadSession = (session) => {
-    const text = formatConversationTranscript(session, userName);
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `chinese-ai-talk-${session.id}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleDeleteSession = (id) => {
-    const next = deleteSavedSession(userName, id);
-    setSavedSessions(next);
-  };
-
-  const handleClearAllHistory = () => {
-    if (window.confirm("Bạn muốn xóa toàn bộ lịch sử nói chuyện đã lưu của hồ sơ hiện tại?")) {
-      clearLearnerChatHistory(userName);
-      setSavedSessions([]);
-    }
-  };
-
   const handleNewChat = () => {
     speechService.stopSpeaking();
     speechService.stopListening();
@@ -500,7 +419,6 @@ export default function VoiceChatRoom({
     const greeting = buildGreetingMessage(currentPersona, userName, _scenario);
     setSessionId(freshSessionId);
     setMessages(greeting ? [greeting] : []);
-    setSavedSessions(listSavedSessions(userName));
   };
 
   const latestAiMessage = [...messages].reverse().find(m => m.role === "assistant");
@@ -630,40 +548,6 @@ export default function VoiceChatRoom({
               </div>
             )}
           </div>
-
-          {/* Save Conversation Button */}
-          <button
-            type="button"
-            onClick={handleSaveConversation}
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 border ${
-              saveFeedback
-                ? "bg-emerald-600/30 border-emerald-500/50 text-emerald-200"
-                : "glass-pill border-white/10 hover:bg-white/10 text-slate-200"
-            }`}
-            title="Lưu đoạn hội thoại hiện tại vào lịch sử"
-          >
-            {saveFeedback ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Save className="w-3.5 h-3.5 text-emerald-400" />}
-            <span className="hidden sm:inline">{saveFeedback || "Lưu"}</span>
-          </button>
-
-          {/* Saved Conversation History Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setSavedSessions(listSavedSessions(userName));
-              setShowHistoryModal(true);
-            }}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-full glass-pill hover:bg-white/10 text-xs font-semibold text-slate-200 active:scale-95 border border-white/10"
-            title="Xem lại lịch sử các cuộc trò chuyện đã lưu"
-          >
-            <History className="w-3.5 h-3.5 text-purple-400" />
-            <span className="hidden sm:inline">Lịch sử</span>
-            {savedSessions.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-purple-600/80 text-white text-[10px] font-bold leading-tight">
-                {savedSessions.length}
-              </span>
-            )}
-          </button>
 
           {/* New Chat Button */}
           <button
@@ -941,176 +825,6 @@ export default function VoiceChatRoom({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Saved AI Conversation History Modal */}
-      {showHistoryModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-          <div className="glass-panel w-full max-w-2xl rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[86vh] flex flex-col border border-purple-500/25">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
-                  <History className="w-5 h-5 text-purple-400" />
-                  Lịch Sử Nói Chuyện Với AI ({savedSessions.length})
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Tự động lưu theo hồ sơ <span className="text-purple-300 font-semibold">{userName}</span> • Bấm "Tiếp tục" để mở lại ngữ cảnh cũ
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowHistoryModal(false)}
-                className="text-slate-400 hover:text-white text-base p-1.5 rounded-lg hover:bg-white/10"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Search bar */}
-            <div className="relative mb-3">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={historySearch}
-                onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Tìm theo nội dung tiếng Trung, tiếng Việt hoặc nhân vật..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl glass-panel text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
-              />
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-              {(() => {
-                const q = historySearch.trim().toLowerCase();
-                const filtered = savedSessions.filter(s => {
-                  if (!q) return true;
-                  return (
-                    (s.title || "").toLowerCase().includes(q) ||
-                    (s.personaName || "").toLowerCase().includes(q) ||
-                    (s.previewZh || "").toLowerCase().includes(q) ||
-                    (s.previewVi || "").toLowerCase().includes(q) ||
-                    (s.messages || []).some(m => (m.zh || "").toLowerCase().includes(q) || (m.vi || "").toLowerCase().includes(q))
-                  );
-                });
-
-                if (filtered.length === 0) {
-                  return (
-                    <div className="text-center py-10 text-xs text-slate-400 space-y-2">
-                      <History className="w-8 h-8 text-slate-600 mx-auto" />
-                      <div>
-                        {savedSessions.length === 0
-                          ? "Chưa có cuộc trò chuyện nào được lưu. Hãy nhắn vài câu hoặc bấm nút Lưu ở góc trên!"
-                          : "Không tìm thấy cuộc trò chuyện khớp từ khóa."}
-                      </div>
-                    </div>
-                  );
-                }
-
-                return filtered.map((s) => {
-                  const isCurrent = s.id === sessionId;
-                  const timeStr = new Date(s.updatedAt || s.createdAt || Date.now()).toLocaleString("vi-VN", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit"
-                  });
-                  return (
-                    <div
-                      key={s.id}
-                      className={`p-3 rounded-2xl border transition-all space-y-2 ${
-                        isCurrent
-                          ? "bg-purple-900/35 border-purple-500/60"
-                          : "glass-pill border-white/10 hover:bg-white/5"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-2xl shrink-0">{s.personaAvatar || "🤖"}</span>
-                          <div className="min-w-0">
-                            <div className="font-bold text-xs sm:text-sm text-slate-100 truncate flex items-center gap-1.5">
-                              <span className="truncate">{s.title}</span>
-                              {s.savedManually && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">
-                                  Đã lưu
-                                </span>
-                              )}
-                              {isCurrent && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 shrink-0">
-                                  Đang mở
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">
-                              {s.personaName} • {s.hskLevel} • {s.messageCount} tin nhắn • {timeStr}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {s.previewZh && (
-                        <div className="text-xs bg-black/25 rounded-xl p-2 border border-white/5 space-y-0.5">
-                          <div className="text-slate-200 line-clamp-2">{s.previewZh}</div>
-                          {s.previewVi && (
-                            <div className="text-[11px] text-slate-400 italic line-clamp-1">{s.previewVi}</div>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCopySession(s)}
-                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] text-slate-300 font-semibold flex items-center gap-1"
-                        >
-                          {copiedSessionId === s.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          {copiedSessionId === s.id ? "Đã chép" : "Sao chép"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadSession(s)}
-                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] text-slate-300 font-semibold flex items-center gap-1"
-                        >
-                          <Download className="w-3 h-3" />
-                          Tải .txt
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSession(s.id)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[11px] text-rose-300 font-semibold flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          Xóa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSavedSession(s)}
-                          className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-[11px] text-white font-bold shadow-sm active:scale-95"
-                        >
-                          Tiếp tục chat
-                        </button>
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-
-            {savedSessions.length > 0 && (
-              <div className="pt-3 mt-2 border-t border-white/10 flex items-center justify-between text-xs">
-                <span className="text-[11px] text-slate-400">
-                  Mẹo: Mỗi lần bấm "Làm mới", đoạn chat cũ vẫn được giữ trong Lịch sử.
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearAllHistory}
-                  className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Xóa tất cả
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}

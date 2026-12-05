@@ -335,6 +335,7 @@ export default function App() {
             hskLevel={settings?.hskLevel || "HSK 2"}
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             onNavigate={(tab) => setActiveTab(tab)}
+            onResumeSavedSession={handleResumeChatSession}
           />
         )}
 
@@ -350,7 +351,6 @@ export default function App() {
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             settings={settings}
             onOpenPronunciationDrill={handleLaunchAssessment}
-            onResumeSavedSession={handleResumeChatSession}
             onWordLookup={handleWordLookup}
           />
         )}

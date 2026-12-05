@@ -17,6 +17,7 @@ import {
 } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { getFirebaseServices, isFirebaseConfigured } from "../config/firebaseConfig.js";
+import { progressService } from "./progressService.js";
 
 const USERS_STORAGE_KEY = "chinese_ai_auth_users";
 const SESSION_STORAGE_KEY = "chinese_ai_auth_session";
@@ -242,6 +243,15 @@ export function isFirebaseEnabled() {
   return isFirebaseConfigured();
 }
 
+function syncUserProgressOnAuth(displayName, cloudProgress = null) {
+  progressService.setLearner(displayName || "Học Viên");
+  if (cloudProgress) {
+    progressService.mergeCloudProgress(cloudProgress);
+  } else if ((progressService.data?.sessions?.length || 0) > 0) {
+    progressService.syncToCloud(progressService.data);
+  }
+}
+
 export function enterOfflineGuestMode() {
   const guest = {
     id: "offline-guest",
@@ -253,6 +263,7 @@ export function enterOfflineGuestMode() {
     updatedAt: Date.now()
   };
   persistSession(guest, true);
+  progressService.setLearner(guest.displayName);
   return sanitizePublicUser(guest);
 }
 
@@ -306,22 +317,28 @@ export function subscribeFirebaseAuth(callback) {
   return onAuthStateChanged(fb.auth, async (fbUser) => {
     if (!fbUser) return;
     let displayName = fbUser.displayName || "";
+    let cloudProgress = null;
     try {
       const snap = await getDoc(doc(fb.db, "users", fbUser.uid));
-      if (snap.exists() && snap.data()?.displayName) {
-        displayName = snap.data().displayName;
+      if (snap.exists()) {
+        if (snap.data()?.displayName) {
+          displayName = snap.data().displayName;
+        }
+        cloudProgress = snap.data()?.progress || null;
       }
     } catch {
       // Ignore Firestore offline read warn
     }
+    const resolvedName = displayName || fbUser.email?.split("@")[0] || "Học Viên";
     const publicUser = sanitizePublicUser({
       id: fbUser.uid,
       username: fbUser.email,
       email: fbUser.email,
-      displayName: displayName || fbUser.email?.split("@")[0] || "Học Viên",
+      displayName: resolvedName,
       provider: "firebase"
     });
     persistSession(publicUser, true);
+    syncUserProgressOnAuth(resolvedName, cloudProgress);
     callback?.(publicUser);
   });
 }
@@ -427,10 +444,14 @@ export async function loginUser({ username, password, remember = true }) {
       await setPersistence(fb.auth, remember ? browserLocalPersistence : browserSessionPersistence);
       const cred = await signInWithEmailAndPassword(fb.auth, cleanUser, password);
       let displayName = cred.user.displayName || cleanUser.split("@")[0];
+      let cloudProgress = null;
       try {
         const snap = await getDoc(doc(fb.db, "users", cred.user.uid));
-        if (snap.exists() && snap.data()?.displayName) {
-          displayName = snap.data().displayName;
+        if (snap.exists()) {
+          if (snap.data()?.displayName) {
+            displayName = snap.data().displayName;
+          }
+          cloudProgress = snap.data()?.progress || null;
         }
         await setDoc(
           doc(fb.db, "users", cred.user.uid),
@@ -448,6 +469,7 @@ export async function loginUser({ username, password, remember = true }) {
         provider: "firebase"
       });
       persistSession(publicUser, remember);
+      syncUserProgressOnAuth(displayName, cloudProgress);
       return publicUser;
     } catch (err) {
       throw new Error(mapFirebaseError(err));

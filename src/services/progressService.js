@@ -1,11 +1,35 @@
 // Real Learning Analytics, Consecutive Streak & Progress Service
 // Persisted in LocalStorage with real dates, timestamps, session logging & accurate chart calculations
+import { doc, setDoc } from "firebase/firestore";
+import { getFirebaseServices } from "../config/firebaseConfig.js";
 
 const STORAGE_KEY = "chinese_ai_real_progress";
 const PROFILES_KEY = "chinese_ai_learner_profiles";
+const AUTH_SESSION_KEY = "chinese_ai_auth_session";
 
 function hasStorage() {
   return typeof localStorage !== "undefined";
+}
+
+function getActiveAuthSession() {
+  try {
+    const raw =
+      (typeof sessionStorage !== "undefined" && sessionStorage.getItem(AUTH_SESSION_KEY)) ||
+      (hasStorage() && localStorage.getItem(AUTH_SESSION_KEY));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function emitProgressUpdated() {
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    try {
+      window.dispatchEvent(new CustomEvent("chinese_ai_progress_updated"));
+    } catch {
+      // ignore event dispatch errors in restricted contexts
+    }
+  }
 }
 
 function getStorageKeyForLearner(name) {
@@ -163,7 +187,7 @@ class ProgressService {
       lastStudyDate: null,
       sessions: []
     };
-    this.saveData(fresh);
+    this.saveData(fresh, { syncCloud: true, forceCloud: true });
     return fresh;
   }
 
@@ -194,16 +218,92 @@ class ProgressService {
       lastStudyDate: null,
       sessions: []
     };
-    this.saveData(fresh);
+    this.saveData(fresh, { syncCloud: false });
     return fresh;
   }
 
-  saveData(data) {
+  syncToCloud(data) {
+    try {
+      const session = getActiveAuthSession();
+      if (!session || session.provider !== "firebase" || session.isOfflineMode || !session.userId) {
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return;
+      }
+      const fb = getFirebaseServices();
+      if (!fb?.db) return;
+
+      const sessions = (data?.sessions || []).filter(s => s && s.date && !s.id?.startsWith("session-past-"));
+      setDoc(
+        doc(fb.db, "users", session.userId),
+        {
+          progress: {
+            streak: calculateRealStreak(sessions),
+            lastStudyDate: data?.lastStudyDate || null,
+            sessions: sessions.slice(-100),
+            updatedAt: new Date().toISOString()
+          }
+        },
+        { merge: true }
+      ).catch(() => {
+        // Silent background fallback if offline or Firestore rules not yet published
+      });
+    } catch {
+      // Ignore silent cloud progress sync errors
+    }
+  }
+
+  mergeCloudProgress(cloudProgress) {
+    const localSessions = (this.data?.sessions || []).filter(s => s && s.date && !s.id?.startsWith("session-past-"));
+    const cloudSessions = Array.isArray(cloudProgress?.sessions)
+      ? cloudProgress.sessions.filter(s => s && s.date && !s.id?.startsWith("session-past-"))
+      : [];
+
+    if (cloudSessions.length === 0) {
+      if (localSessions.length > 0) {
+        this.syncToCloud(this.data);
+      }
+      return this.data;
+    }
+
+    const mergedById = new Map();
+    [...cloudSessions, ...localSessions].forEach((sess) => {
+      if (sess?.id) mergedById.set(sess.id, sess);
+    });
+
+    const mergedSessions = Array.from(mergedById.values()).sort(
+      (a, b) => (a.timestamp || 0) - (b.timestamp || 0)
+    );
+    const mergedData = {
+      streak: calculateRealStreak(mergedSessions),
+      lastStudyDate: mergedSessions.length > 0 ? mergedSessions[mergedSessions.length - 1].date : null,
+      sessions: mergedSessions
+    };
+
+    const hasLocalOnlySessions = mergedSessions.length > cloudSessions.length;
+    const changed = mergedSessions.length !== localSessions.length || mergedData.streak !== this.data?.streak;
+
+    if (changed) {
+      this.saveData(mergedData, { syncCloud: hasLocalOnlySessions });
+    } else if (hasLocalOnlySessions) {
+      this.syncToCloud(mergedData);
+    }
+
+    return mergedData;
+  }
+
+  saveData(data, options = {}) {
     try {
       if (hasStorage()) {
         localStorage.setItem(this.storageKey || STORAGE_KEY, JSON.stringify(data));
       }
       this.data = data;
+      emitProgressUpdated();
+      const shouldSyncCloud = options.syncCloud !== false && ((data?.sessions?.length || 0) > 0 || options.forceCloud === true);
+      if (shouldSyncCloud) {
+        this.syncToCloud(data);
+      }
     } catch (e) {
       console.warn("Error saving progress data:", e);
     }
@@ -213,7 +313,7 @@ class ProgressService {
     const realStreak = calculateRealStreak(this.data.sessions || []);
     if (this.data.streak !== realStreak) {
       this.data.streak = realStreak;
-      this.saveData(this.data);
+      this.saveData(this.data, { syncCloud: false });
     }
   }
 
