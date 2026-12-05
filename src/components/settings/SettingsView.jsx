@@ -5,14 +5,17 @@ import React, { useState, useEffect } from "react";
 import { 
   Settings, Volume2, Type, Sliders, Moon, Sun, 
   Key, Shield, User, Trash2, Check, 
-  Eye, EyeOff, UserPlus 
+  Eye, EyeOff, UserPlus, Lock, LogOut, AlertCircle
 } from "lucide-react";
 import { speechService } from "../../services/speechService.js";
 import { progressService } from "../../services/progressService.js";
-import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from "../../services/aiService.js";
+import { DEFAULT_GEMINI_MODEL } from "../../services/aiService.js";
 import { clearLearnerChatHistory } from "../../services/chatHistoryService.js";
+import { changePassword } from "../../services/authService.js";
 
 export default function SettingsView({
+  currentUser,
+  onLogout,
   settings,
   onUpdateSettings,
   currentVoice,
@@ -29,6 +32,14 @@ export default function SettingsView({
   const [apiKeyInput, setApiKeyInput] = useState(settings?.apiKey || "");
   const [showApiKey, setShowApiKey] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Change Password Form State
+  const [currentPw, setCurrentPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [showPwFields, setShowPwFields] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
 
   useEffect(() => {
     setUserNameInput(settings?.userName && settings.userName !== "Học Viên" ? settings.userName : "");
@@ -84,6 +95,26 @@ export default function SettingsView({
       voiceProfile: voice,
       rate: settings?.speechRate || 1.0
     });
+  };
+
+  const handleChangePassword = (e) => {
+    e.preventDefault();
+    setPwError("");
+    setPwSuccess("");
+    try {
+      changePassword({
+        currentPassword: currentPw,
+        newPassword: newPw,
+        confirmPassword: confirmPw
+      });
+      setCurrentPw("");
+      setNewPw("");
+      setConfirmPw("");
+      setPwSuccess("Đã đổi mật khẩu thành công!");
+      setTimeout(() => setPwSuccess(""), 3000);
+    } catch (err) {
+      setPwError(err.message || "Không thể đổi mật khẩu.");
+    }
   };
 
   const handleClearHistory = () => {
@@ -458,46 +489,16 @@ export default function SettingsView({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
           <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
             <Key className="w-5 h-5 text-purple-400" />
-            5. Cấu Hình Công Nghệ AI & Gemini 3.8 Flash
+            5. Cấu Hình Công Nghệ AI (Tùy Chọn)
           </h3>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
-            {(settings?.apiKey || "").trim() ? `Đang bật ${(settings?.geminiModel || DEFAULT_GEMINI_MODEL)}` : "Gemini 3.8 Flash + AI Offline"}
+            Đã tích hợp sẵn AI Sư phạm
           </span>
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed">
-          Ứng dụng tích hợp sẵn bộ AI Sư phạm hoạt động cả khi offline. Khi nhập Google Gemini API Key (hoặc OpenAI API Key), AI sẽ dùng trực tiếp <span className="text-purple-300 font-semibold">Gemini 3.8 Flash</span> để trò chuyện sâu và thông minh hơn.
+          Ứng dụng đã có sẵn bộ động cơ AI Sư phạm thông minh hoạt động 100% không cần API key. Nếu bạn muốn kết nối thêm khóa API cá nhân (Google Gemini hoặc OpenAI), bạn có thể điền tại đây.
         </p>
-
-        {/* Gemini Model Selector */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-300">
-            Mô hình Google Gemini:
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {GEMINI_MODELS.map((m) => {
-              const isSelected = (settings?.geminiModel || DEFAULT_GEMINI_MODEL) === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => onUpdateSettings({ ...settings, geminiModel: m.id, apiProvider: "gemini" })}
-                  className={`p-2.5 rounded-xl border text-left transition-all ${
-                    isSelected
-                      ? "bg-purple-600/30 border-purple-500 text-purple-100 font-bold shadow-md"
-                      : "glass-pill border-white/10 text-slate-300 hover:bg-white/5"
-                  }`}
-                >
-                  <div className="text-xs font-bold flex items-center justify-between gap-1">
-                    <span>{m.label}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-purple-300 shrink-0" />}
-                  </div>
-                  <div className="text-[10px] text-slate-400 font-normal mt-0.5">{m.desc}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         <form onSubmit={handleSaveApi} className="space-y-3">
           <div className="flex gap-2">
@@ -538,26 +539,112 @@ export default function SettingsView({
         </form>
       </div>
 
-      {/* 5. Account & Data Management */}
-      <div className="glass-panel rounded-3xl p-5 shadow-xl space-y-3">
-        <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 pb-2 border-b border-white/10">
-          <User className="w-5 h-5 text-slate-400" />
-          6. Quản Lý Dữ Liệu & Tài Khoản
-        </h3>
+      {/* 5. Account, Change Password & Data Management */}
+      <div className="glass-panel rounded-3xl p-5 md:p-6 shadow-xl space-y-4 border border-purple-500/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <Lock className="w-5 h-5 text-purple-400" />
+            6. Tài Khoản, Đổi Mật Khẩu & Dữ Liệu
+          </h3>
+          {currentUser && (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-semibold">
+              @{currentUser.username}
+            </span>
+          )}
+        </div>
+
+        {/* Change Password Form */}
+        <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-2xl bg-black/20 border border-white/10">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <Key className="w-3.5 h-3.5 text-amber-400" />
+              Đổi Mật Khẩu Đăng Nhập
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPwFields(!showPwFields)}
+              className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1"
+            >
+              {showPwFields ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {showPwFields ? "Ẩn" : "Hiện"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              type={showPwFields ? "text" : "password"}
+              value={currentPw}
+              onChange={(e) => setCurrentPw(e.target.value)}
+              placeholder="Mật khẩu hiện tại"
+              autoComplete="current-password"
+              className="w-full px-3.5 py-2 rounded-xl glass-panel text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+            />
+            <input
+              type={showPwFields ? "text" : "password"}
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              placeholder="Mật khẩu mới (từ 6 ký tự)"
+              autoComplete="new-password"
+              className="w-full px-3.5 py-2 rounded-xl glass-panel text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+            />
+            <input
+              type={showPwFields ? "text" : "password"}
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              placeholder="Nhập lại mật khẩu mới"
+              autoComplete="new-password"
+              className="w-full px-3.5 py-2 rounded-xl glass-panel text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500"
+            />
+          </div>
+
+          {pwError && (
+            <div className="text-xs text-rose-400 font-medium flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{pwError}</span>
+            </div>
+          )}
+          {pwSuccess && (
+            <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{pwSuccess}</span>
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md active:scale-95 transition-all"
+            >
+              Cập Nhật Mật Khẩu
+            </button>
+          </div>
+        </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="text-xs text-slate-300">
             Dữ liệu học tập: Đã lưu các buổi hội thoại, điểm phát âm và danh sách từ vựng.
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={handleClearHistory}
               className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 border border-rose-500/30"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Xóa Lịch Sử Học
             </button>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="px-3.5 py-2 rounded-xl bg-slate-700/60 hover:bg-slate-600/80 text-slate-100 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 border border-white/15"
+              >
+                <LogOut className="w-3.5 h-3.5 text-amber-300" />
+                Đăng Xuất
+              </button>
+            )}
           </div>
         </div>
       </div>

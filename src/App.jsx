@@ -4,10 +4,11 @@
 import React, { useState, useEffect } from "react";
 import { 
   Home, Mic, Award, BookOpen, MessageSquare, 
-  Settings as SettingsIcon, Sun, Moon, Volume2, Sparkles, Layers
+  Settings as SettingsIcon, Sun, Moon, Layers, LogOut
 } from "lucide-react";
 
 // Views & Components
+import AuthView from "./components/auth/AuthView.jsx";
 import DashboardView from "./components/dashboard/DashboardView.jsx";
 import VoiceChatRoom from "./components/chat/VoiceChatRoom.jsx";
 import PronunciationAssessmentView from "./components/assessment/PronunciationAssessmentView.jsx";
@@ -19,10 +20,12 @@ import SettingsView from "./components/settings/SettingsView.jsx";
 // Data & Services
 import { AI_PERSONAS, AI_VOICE_PROFILES } from "./data/scenariosData.js";
 import { DEFAULT_GEMINI_MODEL } from "./services/aiService.js";
+import { getCurrentUser, logoutUser } from "./services/authService.js";
 import { activateSavedSession } from "./services/chatHistoryService.js";
 import { progressService } from "./services/progressService.js";
 
 export default function App() {
+  const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
   const [activeTab, setActiveTab] = useState("home"); // home | chat | assessment | practice | scenarios | dictionary | settings
   const [currentPersona, setCurrentPersona] = useState(AI_PERSONAS[0]);
   const [scenario, setScenario] = useState(null);
@@ -33,8 +36,9 @@ export default function App() {
 
   // Settings State with LocalStorage persistence
   const [settings, setSettings] = useState(() => {
+    const authUser = getCurrentUser();
     const defaults = {
-      userName: "Học Viên",
+      userName: authUser?.displayName || "Học Viên",
       showPinyin: true,
       showVietnamese: true,
       fontSize: "medium",
@@ -50,7 +54,11 @@ export default function App() {
     };
     try {
       const saved = localStorage.getItem("chinese_ai_settings");
-      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
+      const merged = saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
+      if (authUser?.displayName) {
+        merged.userName = authUser.displayName;
+      }
+      return merged;
     } catch {
       return defaults;
     }
@@ -137,6 +145,22 @@ export default function App() {
     setActiveTab("chat");
   };
 
+  const handleAuthenticated = (user) => {
+    if (!user) return;
+    setCurrentUser(user);
+    handleUpdateSettings({
+      ...settings,
+      userName: user.displayName || user.username || "Học Viên"
+    });
+    setActiveTab("home");
+  };
+
+  const handleLogout = () => {
+    logoutUser();
+    setCurrentUser(null);
+    setActiveTab("home");
+  };
+
   const handleResumeChatSession = (savedSession) => {
     if (!savedSession) return;
     activateSavedSession(settings?.userName || "Học Viên", savedSession);
@@ -149,6 +173,16 @@ export default function App() {
     setChatRestoreNonce(n => n + 1);
     setActiveTab("chat");
   };
+
+  if (!currentUser) {
+    return (
+      <AuthView
+        onAuthenticated={handleAuthenticated}
+        themeMode={themeMode}
+        onToggleTheme={handleToggleTheme}
+      />
+    );
+  }
 
   return (
     <div className={`h-[100dvh] flex flex-col overflow-hidden transition-colors duration-300 ${
@@ -262,6 +296,16 @@ export default function App() {
             <span className="text-base">{currentPersona.avatar}</span>
             <span className="hidden sm:inline text-slate-200">{currentPersona.name.split(" ")[0]}</span>
           </button>
+
+          {/* Logout Button */}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="p-1.5 sm:p-2 rounded-xl glass-pill hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 transition-colors"
+            title="Đăng xuất tài khoản"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
@@ -298,7 +342,6 @@ export default function App() {
             onSelectHskLevel={(lvl) => handleUpdateSettings({ ...settings, hskLevel: lvl })}
             settings={settings}
             onOpenPronunciationDrill={handleLaunchAssessment}
-            onOpenSettings={() => setActiveTab("settings")}
             onResumeSavedSession={handleResumeChatSession}
             onWordLookup={handleWordLookup}
           />
@@ -336,6 +379,8 @@ export default function App() {
 
         {activeTab === "settings" && (
           <SettingsView
+            currentUser={currentUser}
+            onLogout={handleLogout}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             currentVoice={currentVoice}

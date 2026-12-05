@@ -77,7 +77,6 @@ export default function VoiceChatRoom({
   onSelectHskLevel,
   settings,
   onOpenPronunciationDrill,
-  onOpenSettings,
   onResumeSavedSession,
   onWordLookup
 }) {
@@ -651,25 +650,6 @@ export default function VoiceChatRoom({
               {currentVoice.name.split(" ")[0]} ({currentVoice.gender === "female" ? "Nữ" : "Nam"})
             </span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
-          </button>
-
-          {/* Active AI Model Pill (click to configure Gemini 3.8 Flash API key) */}
-          <button
-            type="button"
-            onClick={() => onOpenSettings && onOpenSettings()}
-            className={`hidden md:flex items-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-semibold border transition-all active:scale-95 ${
-              (settings?.apiKey || "").trim()
-                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                : "glass-pill border-white/10 text-slate-300 hover:text-white"
-            }`}
-            title="Cấu hình Gemini 3.8 Flash trong Cài Đặt"
-          >
-            <Sparkles className="w-3 h-3 text-purple-300" />
-            <span>
-              {(settings?.apiKey || "").trim()
-                ? (settings?.geminiModel || DEFAULT_GEMINI_MODEL).replace("gemini-", "Gemini ").replace("-flash", " Flash")
-                : "Gemini 3.8"}
-            </span>
           </button>
 
           {/* Save Conversation Button */}
