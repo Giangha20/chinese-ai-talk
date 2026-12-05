@@ -220,6 +220,9 @@ function mapFirebaseError(err) {
       return "Lỗi kết nối mạng đến Google Firebase. Vui lòng kiểm tra Wi-Fi/4G.";
     case "auth/requires-recent-login":
       return "Vui lòng đăng xuất và đăng nhập lại rồi thử đổi mật khẩu.";
+    case "auth/configuration-not-found":
+    case "auth/operation-not-allowed":
+      return "Firebase Console chưa bật Authentication -> Email/Password cho dự án này. Hãy vào console.firebase.google.com -> Build -> Authentication -> Get started -> bật Email/Password.";
     default:
       return err?.message || "Lỗi xác thực Firebase.";
   }

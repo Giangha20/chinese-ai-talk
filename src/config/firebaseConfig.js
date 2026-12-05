@@ -7,12 +7,12 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const FIREBASE_STATIC_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDsbqdhfKayy2UEVKv5rdwgvNCZs7w3_Ts",
+  authDomain: "ai-talk-911af.firebaseapp.com",
+  projectId: "ai-talk-911af",
+  storageBucket: "ai-talk-911af.firebasestorage.app",
+  messagingSenderId: "862834163876",
+  appId: "1:862834163876:web:cf28efaa358b4056efe631"
 };
 
 function readEnv(key) {
