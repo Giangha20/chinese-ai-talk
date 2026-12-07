@@ -8,6 +8,7 @@ class SpeechService {
     this.synth = typeof window !== "undefined" ? window.speechSynthesis : null;
     this.currentAudio = null;
     this.sharedAudio = null;
+    this.primerAudio = null;
     this.sharedAudioUnlocked = false;
     this.audioCtx = null;
     this.audioCtxUnlocked = false;
@@ -16,10 +17,13 @@ class SpeechService {
     this.currentUtterance = null;
     this.isSpeaking = false;
     this.recognition = null;
+    this.recognitionSeq = 0;
     this.isListening = false;
     this.lastMicStopAt = 0;
+    this.lastPlayTrigger = { key: "", at: 0 };
     this.highlightInterval = null;
     this.highlightTimeout = null;
+    this.activeGuardTimer = null;
     this.activeSpeechId = 0;
     this.activeAbortController = null;
     this.syncRafId = null;
@@ -79,8 +83,49 @@ class SpeechService {
     return this.audioCtx;
   }
 
+  getPrimerAudio() {
+    if (typeof document === "undefined") return null;
+    if (this.primerAudio && document.body.contains(this.primerAudio)) {
+      return this.primerAudio;
+    }
+    let primer = document.getElementById("chinese_ai_primer_audio");
+    if (!primer) {
+      primer = document.createElement("audio");
+      primer.id = "chinese_ai_primer_audio";
+      primer.setAttribute("playsinline", "true");
+      primer.setAttribute("webkit-playsinline", "true");
+      primer.style.display = "none";
+      document.body.appendChild(primer);
+    }
+    this.primerAudio = primer;
+    return primer;
+  }
+
+  detachAudioElement(audio) {
+    if (!audio) return;
+    audio.onplay = null;
+    audio.ontimeupdate = null;
+    audio.onended = null;
+    audio.onerror = null;
+    try {
+      audio.pause();
+    } catch {
+      // Ignore pause error
+    }
+  }
+
+  isRapidDuplicatePlay(key) {
+    const now = Date.now();
+    if (this.isSpeaking && this.lastPlayTrigger.key === key && now - this.lastPlayTrigger.at < 260) {
+      return true;
+    }
+    this.lastPlayTrigger = { key, at: now };
+    return false;
+  }
+
   /**
    * Unlock iOS Safari / Android Chrome audio channels synchronously during a user tap/click.
+   * Uses a dedicated primer element so active/shared <audio> playback is never aborted or double-fired.
    */
   unlockAudio() {
     if (typeof window === "undefined") return;
@@ -105,27 +150,31 @@ class SpeechService {
       // Ignore Web Audio lock errors on restricted frames
     }
 
-    // 2. Unlock singleton <audio playsinline> element without interrupting active playback
+    // 2. Unlock audio permission once via separate primer element (never touches this.sharedAudio!)
     try {
-      const audio = this.getSharedAudio();
-      if (audio && !this.sharedAudioUnlocked && !this.isSpeaking) {
-        audio.src = SILENT_WAV_URI;
-        audio.volume = 0.001;
-        const p = audio.play();
+      const primer = this.getPrimerAudio();
+      if (primer && !this.sharedAudioUnlocked) {
+        this.sharedAudioUnlocked = true;
+        primer.src = SILENT_WAV_URI;
+        primer.volume = 0.001;
+        const p = primer.play();
         if (p && typeof p.then === "function") {
           p.then(() => {
-            this.sharedAudioUnlocked = true;
-            if (!this.isSpeaking) {
-              audio.pause();
+            try {
+              primer.pause();
+            } catch {
+              // ignore
             }
-          }).catch(() => {});
+          }).catch(() => {
+            this.sharedAudioUnlocked = false;
+          });
         }
       }
     } catch {
       // Ignore if called before first DOM mount
     }
 
-    // 3. Unlock iOS SpeechSynthesis cleanly
+    // 3. Unlock iOS SpeechSynthesis cleanly once
     try {
       if (this.synth) {
         if (this.synth.paused) this.synth.resume();
@@ -540,6 +589,10 @@ class SpeechService {
 
     const cleanText = text.trim();
     const { effectiveProfile, effectiveRate } = this.applyVoiceProsody(voiceProfile, rate, voiceProsody);
+    const voiceKey = this.resolveVoiceKey(effectiveProfile);
+    if (this.isRapidDuplicatePlay(`speak|${cleanText}|${voiceKey}|${effectiveRate}`)) {
+      return;
+    }
 
     // Unlock mobile audio synchronously before stopping/fetching if called from a gesture
     this.unlockAudio();
@@ -558,7 +611,6 @@ class SpeechService {
       return;
     }
 
-    const voiceKey = this.resolveVoiceKey(effectiveProfile);
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
     // Inside standalone Capacitor iOS IPA (no local Node server), prioritize bundled offline Edge Neural MP3 pack!
@@ -608,50 +660,14 @@ class SpeechService {
     // Standalone preview / single phrase playback via shared mobile-unlocked <audio>
     const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, effectiveRate, false, effectiveProfile);
     const audio = this.getSharedAudio() || new Audio();
-    audio.onplay = null;
-    audio.ontimeupdate = null;
-    audio.onended = null;
-    audio.onerror = null;
+    this.detachAudioElement(audio);
     audio.playbackRate = 1.0;
     audio.src = ttsUrl;
     audio.volume = clampedVolume;
     this.currentAudio = audio;
 
     let hasStartedPlaying = false;
-    const delayGuardTimer = setTimeout(() => {
-      if (!hasStartedPlaying && this.isSpeaking && this.activeSpeechId === mySpeechId) {
-        try {
-          audio.pause();
-        } catch {
-          // Ignore pause error
-        }
-        this.currentAudio = null;
-        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
-      }
-    }, 2400);
-
-    audio.onplay = () => {
-      if (this.activeSpeechId !== mySpeechId) return;
-      hasStartedPlaying = true;
-      this.sharedAudioUnlocked = true;
-      clearTimeout(delayGuardTimer);
-      this.isSpeaking = true;
-      if (onStart) onStart();
-    };
-
-    audio.onended = () => {
-      clearTimeout(delayGuardTimer);
-      if (this.activeSpeechId !== mySpeechId) return;
-      this.isSpeaking = false;
-      this.currentAudio = null;
-      if (onEnd) onEnd();
-    };
-
-    audio.onerror = () => {
-      clearTimeout(delayGuardTimer);
-      if (this.activeSpeechId !== mySpeechId) return;
-      this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
-    };
+    let fallbackClaimed = false;
 
     const tryFallbackViaFetchAudioCtx = async () => {
       try {
@@ -673,16 +689,56 @@ class SpeechService {
         });
       } catch {
         if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
-        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       }
+    };
+
+    const runFallbackOnce = (preferWebSpeechDirectly = false) => {
+      if (hasStartedPlaying || fallbackClaimed || this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
+      fallbackClaimed = true;
+      clearTimeout(delayGuardTimer);
+      this.detachAudioElement(audio);
+      this.currentAudio = null;
+      if (preferWebSpeechDirectly) {
+        this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+      } else {
+        tryFallbackViaFetchAudioCtx();
+      }
+    };
+
+    const delayGuardTimer = setTimeout(() => {
+      runFallbackOnce(true);
+    }, 3400);
+    this.activeGuardTimer = delayGuardTimer;
+
+    audio.onplay = () => {
+      if (fallbackClaimed || this.activeSpeechId !== mySpeechId) {
+        this.detachAudioElement(audio);
+        return;
+      }
+      hasStartedPlaying = true;
+      this.sharedAudioUnlocked = true;
+      clearTimeout(delayGuardTimer);
+      this.isSpeaking = true;
+      if (onStart) onStart();
+    };
+
+    audio.onended = () => {
+      clearTimeout(delayGuardTimer);
+      if (fallbackClaimed || this.activeSpeechId !== mySpeechId) return;
+      this.isSpeaking = false;
+      this.currentAudio = null;
+      if (onEnd) onEnd();
+    };
+
+    audio.onerror = () => {
+      runFallbackOnce(true);
     };
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise.catch(() => {
-        clearTimeout(delayGuardTimer);
-        if (this.activeSpeechId !== mySpeechId) return;
-        tryFallbackViaFetchAudioCtx();
+        runFallbackOnce(false);
       });
     }
   }
@@ -744,6 +800,7 @@ class SpeechService {
 
       let lastCueSig = "";
       let startedViaHtmlAudio = false;
+      let switchedToWebAudio = false;
 
       const emitCurrentCue = () => {
         if (!this.isSpeaking || this.activeSpeechId !== speechId) return;
@@ -769,16 +826,10 @@ class SpeechService {
       };
 
       const switchToWebAudioBuffer = async () => {
+        if (switchedToWebAudio || startedViaHtmlAudio || this.activeSpeechId !== speechId || !this.isSpeaking) return;
+        switchedToWebAudio = true;
         if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
-        audio.onplay = null;
-        audio.ontimeupdate = null;
-        audio.onended = null;
-        audio.onerror = null;
-        try {
-          audio.pause();
-        } catch {
-          // Ignore pause errors
-        }
+        this.detachAudioElement(audio);
         this.currentAudio = null;
         if (this.activeObjectUrl === objectUrl) {
           URL.revokeObjectURL(objectUrl);
@@ -871,19 +922,20 @@ class SpeechService {
       return;
     }
 
+    const cleanText = text.trim();
+    const voiceKey = this.resolveVoiceKey(voiceProfile);
+    if (this.isRapidDuplicatePlay(`sample|${cleanText}|${voiceKey}|${rate}`)) {
+      return;
+    }
+
     this.unlockAudio();
     this.stopSpeaking();
     const mySpeechId = ++this.activeSpeechId;
     this.isSpeaking = true;
 
-    const cleanText = text.trim();
     const audio = this.getSharedAudio() || new Audio();
-    audio.onplay = null;
-    audio.ontimeupdate = null;
-    audio.onended = null;
-    audio.onerror = null;
+    this.detachAudioElement(audio);
 
-    const voiceKey = this.resolveVoiceKey(voiceProfile);
     const primaryUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false, voiceProfile);
     const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
 
@@ -932,6 +984,7 @@ class SpeechService {
 
     let started = false;
     let fallbackTried = false;
+    let settledToFallback = false;
 
     const cleanup = () => {
       if (this.activeSpeechId !== mySpeechId) return;
@@ -957,6 +1010,11 @@ class SpeechService {
     };
 
     const trySampleViaAudioCtx = async () => {
+      if (started || settledToFallback || this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
+      settledToFallback = true;
+      clearTimeout(guardTimer);
+      this.detachAudioElement(audio);
+      this.currentAudio = null;
       try {
         const res = await fetch(`${primaryUrl}&timings=1`);
         if (!res.ok || this.activeSpeechId !== mySpeechId || !this.isSpeaking) throw new Error("Sample TTS failed");
@@ -977,7 +1035,10 @@ class SpeechService {
     };
 
     audio.onplay = () => {
-      if (this.activeSpeechId !== mySpeechId) return;
+      if (settledToFallback || this.activeSpeechId !== mySpeechId) {
+        this.detachAudioElement(audio);
+        return;
+      }
       started = true;
       clearTimeout(guardTimer);
       this.sharedAudioUnlocked = true;
@@ -987,12 +1048,13 @@ class SpeechService {
 
     audio.onended = () => {
       clearTimeout(guardTimer);
+      if (settledToFallback) return;
       cleanup();
     };
 
     audio.onerror = () => {
       clearTimeout(guardTimer);
-      if (this.activeSpeechId !== mySpeechId) return;
+      if (started || settledToFallback || this.activeSpeechId !== mySpeechId) return;
       if (!fallbackTried) {
         fallbackTried = true;
         audio.src = fallbackGoogleUrl;
@@ -1004,10 +1066,11 @@ class SpeechService {
 
     // Guard for stalled network streams
     const guardTimer = setTimeout(() => {
-      if (!started && this.isSpeaking && this.activeSpeechId === mySpeechId) {
+      if (!started && !settledToFallback && this.isSpeaking && this.activeSpeechId === mySpeechId) {
         trySampleViaAudioCtx();
       }
-    }, 1800);
+    }, 3000);
+    this.activeGuardTimer = guardTimer;
 
     audio.src = primaryUrl;
     audio.volume = 1.0;
@@ -1266,16 +1329,12 @@ class SpeechService {
       this.currentSourceNode = null;
     }
     if (this.currentAudio) {
-      this.currentAudio.onplay = null;
-      this.currentAudio.ontimeupdate = null;
-      this.currentAudio.onended = null;
-      this.currentAudio.onerror = null;
-      try {
-        this.currentAudio.pause();
-      } catch {
-        // Ignore pause errors
-      }
+      this.detachAudioElement(this.currentAudio);
       this.currentAudio = null;
+    }
+    if (this.activeGuardTimer) {
+      clearTimeout(this.activeGuardTimer);
+      this.activeGuardTimer = null;
     }
     if (this.activeObjectUrl) {
       URL.revokeObjectURL(this.activeObjectUrl);
@@ -1327,21 +1386,37 @@ class SpeechService {
       return;
     }
 
-    if (this.isListening && this.recognition) {
-      this.recognition.abort();
+    const mySeq = ++this.recognitionSeq;
+    if (this.recognition) {
+      this.recognition.onstart = null;
+      this.recognition.onresult = null;
+      this.recognition.onerror = null;
+      this.recognition.onend = null;
+      if (this.isListening) {
+        try {
+          this.recognition.abort();
+        } catch {
+          // ignore abort race
+        }
+      }
+      this.isListening = false;
     }
 
-    this.recognition = new SpeechRecognition();
-    this.recognition.lang = lang;
-    this.recognition.continuous = false;
-    this.recognition.interimResults = true;
-    this.recognition.maxAlternatives = 1;
+    const rec = new SpeechRecognition();
+    this.recognition = rec;
+    rec.lang = lang;
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let emittedFinal = false;
 
-    this.recognition.onstart = () => {
+    rec.onstart = () => {
+      if (this.recognitionSeq !== mySeq) return;
       this.isListening = true;
     };
 
-    this.recognition.onresult = event => {
+    rec.onresult = event => {
+      if (this.recognitionSeq !== mySeq) return;
       let interim = "";
       let final = "";
 
@@ -1353,36 +1428,50 @@ class SpeechService {
         }
       }
 
+      if (final) {
+        if (emittedFinal) return;
+        emittedFinal = true;
+      }
+
       if (onResult) {
         onResult({ interim, final });
       }
     };
 
-    this.recognition.onerror = event => {
+    rec.onerror = event => {
+      if (this.recognitionSeq !== mySeq) return;
       this.isListening = false;
       this.lastMicStopAt = Date.now();
       if (onError) onError(event);
     };
 
-    this.recognition.onend = () => {
+    rec.onend = () => {
+      if (this.recognitionSeq !== mySeq) return;
       this.isListening = false;
       this.lastMicStopAt = Date.now();
       if (onEnd) onEnd();
     };
 
     try {
-      this.recognition.start();
+      rec.start();
     } catch (err) {
       console.warn("Recognition start error:", err);
     }
   }
 
   stopListening() {
-    if (this.recognition && this.isListening) {
-      try {
-        this.recognition.stop();
-      } catch {
-        // ignore
+    this.recognitionSeq++;
+    if (this.recognition) {
+      this.recognition.onstart = null;
+      this.recognition.onresult = null;
+      this.recognition.onerror = null;
+      this.recognition.onend = null;
+      if (this.isListening) {
+        try {
+          this.recognition.stop();
+        } catch {
+          // ignore
+        }
       }
       this.isListening = false;
       this.lastMicStopAt = Date.now();

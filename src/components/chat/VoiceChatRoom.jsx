@@ -98,9 +98,14 @@ export default function VoiceChatRoom({
 
   const isContinuousActiveRef = useRef(false);
   const continuousTimerRef = useRef(null);
+  const orbStateRef = useRef("idle");
   const chatScrollRef = useRef(null);
   const prefetchedGreetingRef = useRef("");
   const textInputRef = useRef(null);
+
+  useEffect(() => {
+    orbStateRef.current = orbState;
+  }, [orbState]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -150,12 +155,14 @@ export default function VoiceChatRoom({
     speechService.stopSpeaking();
     setOrbState("listening");
     setCurrentInterim("");
+    let submittedFinal = false;
 
     speechService.startListening({
       lang: "zh-CN",
       onResult: ({ interim, final }) => {
         setCurrentInterim(interim || final);
-        if (final) {
+        if (final && !submittedFinal) {
+          submittedFinal = true;
           handleUserSubmitted(final, true);
         }
       },
@@ -171,7 +178,7 @@ export default function VoiceChatRoom({
         }
       },
       onEnd: () => {
-        if (orbState === "listening") {
+        if (orbStateRef.current === "listening") {
           setOrbState("idle");
         }
       }
@@ -181,6 +188,9 @@ export default function VoiceChatRoom({
   // Handle Play AI Speech with current Neural Voice & Synchronized Callbacks
   const playSpeech = (text, callbacks = {}) => {
     if (continuousTimerRef.current) clearTimeout(continuousTimerRef.current);
+    if (callbacks.pauseContinuous) {
+      isContinuousActiveRef.current = false;
+    }
     setAudioBlocked(false);
 
     speechService.speak({
@@ -235,13 +245,14 @@ export default function VoiceChatRoom({
     });
   };
 
-  // Shared replay helper for message cards & bottom bar button
+  // Shared replay helper for message cards & bottom bar button (single playback without re-opening mic)
   const handleReplayMessage = (msg) => {
     if (!msg) return;
     speechService.unlockAudio();
     setAudioBlocked(false);
     setCurrentPlayingMsgId(msg.id);
     playSpeech(msg.zh, {
+      pauseContinuous: true,
       voiceProsody: msg.voiceProsody || null,
       onEnd: () => {
         setCurrentPlayingMsgId(null);
@@ -682,7 +693,8 @@ export default function VoiceChatRoom({
 
             <div className="flex items-center gap-2 pt-0.5">
               <button
-                onClick={() => playSpeech(lastErrorCorrection.correctedSentence)}
+                type="button"
+                onClick={() => playSpeech(lastErrorCorrection.correctedSentence, { pauseContinuous: true })}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md active:scale-95 transition-all"
               >
                 <Volume2 className="w-3.5 h-3.5" />

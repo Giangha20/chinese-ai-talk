@@ -110,7 +110,11 @@ export default function TripleLineSubtitle({
         <div className="flex items-center gap-1.5">
           {onReplay && (
             <button
-              onClick={onReplay}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onReplay(e);
+              }}
               title="Nghe lại câu này"
               className="p-1.5 rounded-lg hover:bg-white/10 active:scale-95 text-slate-300 hover:text-white transition-colors"
             >
@@ -119,7 +123,11 @@ export default function TripleLineSubtitle({
           )}
 
           <button
-            onClick={handleCopy}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleCopy();
+            }}
             title="Sao chép chữ Hán"
             className="p-1.5 rounded-lg hover:bg-white/10 active:scale-95 text-slate-300 hover:text-white transition-colors"
           >
