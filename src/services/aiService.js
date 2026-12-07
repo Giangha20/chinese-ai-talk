@@ -634,9 +634,10 @@ function tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi) {
  * Layer 1: Handle user meta-feedback ("ngu", "lạc đề") & requests to translate/explain AI's last sentence.
  */
 function tryMetaAndTutorHelp({ lower, history, nameSuffixZh, nameSuffixVi }) {
+  const isSelfCriticism = /(?:mình|tôi|em|我)\s*(?:thấy\s+)?(?:mình\s+)?(?:ngu|dốt|tệ|ngốc)/i.test(lower);
   const criticPattern =
     /(ngu quá|ngu thế|ngu vậy|trả lời ngu|khôn lên|thông minh hơn|thông minh lên|trả lời sai|lạc đề|đúng trọng tâm|vào trọng tâm|lan man|liên thiên|nói nhảm|linh tinh|dốt thế|ngốc thế)/i;
-  if (criticPattern.test(lower)) {
+  if (!isSelfCriticism && criticPattern.test(lower)) {
     return pickNonRepetitive("meta_criticism", [
       {
         zh: `抱歉${nameSuffixZh}，刚才是我没理解准你的意思！以后我会直接回答重点，绝不啰嗦。你现在最想聊或者想问哪一件事？`,

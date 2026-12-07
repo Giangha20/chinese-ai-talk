@@ -25,113 +25,137 @@ export function hasTermSafe(lowerText, terms) {
 
 const EMOTION_SPECS = [
   {
-    emotion: "heartbreak",
-    intensityBoost: ["bỏ rơi", "phản bội", "chia tay", "tan vỡ", "分手", "失恋"],
-    terms: [
-      "chia tay", "thất tình", "người yêu cũ", "phản bội", "cắm sừng", "hết yêu",
-      "lạnh nhạt với mình", "bị từ chối tình cảm", "cãi nhau với người yêu", "cãi nhau với chồng",
-      "cãi nhau với vợ", "ly hôn", "tan vỡ", "分手", "失恋", "不爱我了"
-    ],
-    prosody: { rateMultiplier: 0.9, pitchDeltaHz: -3 },
-    empathyFirst: true
-  },
-  {
-    emotion: "grief_sad",
-    intensityBoost: ["khóc", "tuyệt vọng", "chẳng muốn sống", "sụp đổ", "suy sụp", "想哭", "崩溃"],
-    terms: [
-      "buồn quá", "buồn lắm", "buồn thật", "buồn ghê", "vẫn buồn", "còn buồn", "đang buồn",
-      "thấy buồn", "hơi buồn", "quá buồn", "thật buồn", "tủi thân", "cô đơn", "lạc lõng",
-      "hụt hẫng", "thất vọng", "đau lòng", "tổn thương", "suy sụp", "bất lực", "nhớ nhà",
-      "nhớ mẹ", "nhớ ba", "mẹ ốm", "bố ốm", "vào viện", "khóc", "nước mắt", "chán đời",
-      "chán nản", "trống rỗng", "tụt mood", "tệ quá", "xui xẻo", "huhu", "hic", "hix",
-      "nặng lòng", "chỉ muốn ở một mình", "难过", "伤心", "委屈", "孤独", "失望", "想哭",
-      "崩溃", "心疼"
-    ],
-    prosody: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
-    empathyFirst: true
-  },
-  {
-    emotion: "anxious_stress",
-    intensityBoost: ["hoảng", "run quá", "mất ngủ", "chẳng ngủ được", "không ngủ được", "bế tắc", "焦虑", "崩溃"],
-    terms: [
-      "lo lắng", "lo quá", "hồi hộp", "run quá", "áp lực", "căng thẳng", "hoang mang",
-      "rối quá", "bế tắc", "mất ngủ", "khó ngủ", "chẳng ngủ được", "không ngủ được",
-      "ngủ không được", "chả ngủ được", "thức trắng", "trằn trọc", "sợ trượt", "sợ rớt",
-      "rớt môn", "thi trượt", "sắp thi", "deadline", "trễ hạn", "thất nghiệp", "mất việc",
-      "thiếu tiền", "nợ nần", "sợ phỏng vấn", "stress", "overthinking", "nghĩ nhiều",
-      "焦虑", "紧张", "担心", "害怕", "压力大", "睡不着", "失眠", "慌"
-    ],
-    prosody: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
-    empathyFirst: true
-  },
-  {
-    emotion: "angry_frustrated",
-    intensityBoost: ["tức điên", "cay cú", "không chịu nổi", "气死了"],
-    terms: [
-      "tức quá", "bực mình", "bực quá", "cay cú", "ức chế", "khó chịu", "bất công",
-      "bị đổ oan", "vô lý", "nói xấu", "chơi xấu", "lừa dối", "sếp mắng", "bị mắng",
-      "bị chửi", "cãi nhau", "ghét thật", "nóng máu", "ức thật", "khùng",
-      "气死了", "烦死了", "讨厌", "被骂", "吵架", "不公平", "生气"
-    ],
-    prosody: { rateMultiplier: 0.95, pitchDeltaHz: -1 },
-    empathyFirst: true
-  },
-  {
-    emotion: "exhausted",
-    intensityBoost: ["kiệt sức", "rã rời", "xỉu", "累死了"],
-    terms: [
-      "mệt quá", "mệt mỏi", "mệt rũ", "kiệt sức", "đuối quá", "oải quá", "rã rời",
-      "tăng ca", "thức khuya", "ngủ muộn", "kẹt xe", "tắc đường", "buồn ngủ", "chạy sấp mặt",
-      "chưa được nghỉ", "ngập đầu", "làm cả ngày", "đau đầu", "nhức đầu", "chóng mặt",
-      "好累", "累死了", "加班", "熬夜", "疲惫", "困死了", "堵车"
-    ],
-    prosody: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
-    empathyFirst: true
-  },
-  {
-    emotion: "self_doubt",
-    intensityBoost: ["muốn bỏ cuộc", "vô dụng", "放弃"],
-    terms: [
-      "dốt quá", "ngu quá", "học mãi không vào", "quên hết rồi", "mất gốc", "ngại nói",
-      "sợ sai", "sợ cười", "nản quá", "muốn bỏ cuộc", "chậm tiêu", "không có năng khiếu",
-      "khó nhớ quá", "nói chẳng ai hiểu", "tệ thật", "tự ti",
-      "太难了", "学不会", "好笨", "忘光了", "想放弃"
-    ],
-    prosody: { rateMultiplier: 0.94, pitchDeltaHz: -1 },
-    empathyFirst: true
-  },
-  {
     emotion: "celebrating_joy",
-    intensityBoost: ["đỗ rồi", "đậu rồi", "thăng chức", "tăng lương", "tốt nghiệp", "太棒了"],
+    intensityBoost: ["đỗ rồi", "đậu rồi", "thăng chức", "tăng lương", "tốt nghiệp", "太棒了", "喜极而泣", "开心到哭", "mừng muốn khóc"],
     terms: [
+      "mừng muốn khóc", "vui muốn khóc", "hạnh phúc muốn khóc", "开心到哭", "喜极而泣", "高兴哭了", "笑哭",
       "đậu rồi", "đỗ rồi", "qua môn", "thăng chức", "tăng lương", "được khen", "trúng tuyển",
-      "tốt nghiệp", "có người yêu", "lấy vợ", "lấy chồng", "vui quá", "hạnh phúc quá",
-      "sướng quá", "tuyệt vời", "đỉnh quá", "thành công rồi", "nhận offer", "được thưởng",
-      "vui ghê", "phấn khởi", "太开心了", "太棒了", "通过了", "考上了", "升职", "加薪", "好开心"
+      "tốt nghiệp", "có người yêu", "lấy vợ", "lấy chồng", "vui quá", "vui ghê", "vui thật", "hạnh phúc quá",
+      "sướng quá", "tuyệt vời", "tuyệt cú mèo", "đỉnh quá", "thành công rồi", "nhận offer", "được thưởng",
+      "phấn khởi", "yêu đời", "我笑了", "好开心", "太开心了", "开心死了", "好高兴", "太高兴了", "太好了", "太棒了",
+      "爽死了", "好激动", "好兴奋", "好幸福", "通过了", "考上了", "及格了", "拿到offer", "升职", "加薪", "脱单了", "成功了"
     ],
     prosody: { rateMultiplier: 1.04, pitchDeltaHz: 2 },
     empathyFirst: false
   },
   {
-    emotion: "affection_lonely",
-    intensityBoost: ["không ai hiểu", "nửa đêm", "cô độc"],
+    emotion: "gratitude_warmth",
+    intensityBoost: ["cảm động quá", "xúc động quá", "感动死了", "好感动", "有你真好"],
     terms: [
-      "tâm sự", "ngồi một mình", "chán chả biết làm gì", "không có ai nói chuyện",
-      "cần người nghe", "ở bên cạnh", "nhớ bạn", "chỉ có bạn hiểu", "nửa đêm rồi",
-      "khuya rồi", "làm bạn với mình", "陪陪我", "聊聊天", "没人懂我", "好无聊"
+      "cảm động quá", "cảm động thật", "xúc động quá", "ấm lòng", "may có bạn", "bạn tốt quá",
+      "bạn tâm lý quá", "hiểu mình nhất", "cảm ơn bạn nhiều", "感动", "好感动", "感动死了",
+      "有你真好", "你真暖", "好温暖", "真贴心", "谢谢你一直陪我"
     ],
-    prosody: { rateMultiplier: 0.92, pitchDeltaHz: -2 },
+    prosody: { rateMultiplier: 0.98, pitchDeltaHz: 1 },
+    empathyFirst: false
+  },
+  {
+    emotion: "heartbreak",
+    intensityBoost: ["bỏ rơi", "phản bội", "chia tay", "tan vỡ", "分手", "失恋", "心碎"],
+    terms: [
+      "chia tay", "thất tình", "người yêu cũ", "phản bội", "cắm sừng", "hết yêu", "đá rồi", "bị đá",
+      "lạnh nhạt với mình", "bị từ chối tình cảm", "cãi nhau với người yêu", "cãi nhau với chồng",
+      "cãi nhau với vợ", "ly hôn", "tan vỡ", "rạn nứt", "分手", "失恋", "不爱我了", "不爱我",
+      "被甩了", "冷落我", "背叛", "伤透了心", "心碎", "心痛", "心如刀割", "离婚"
+    ],
+    prosody: { rateMultiplier: 0.9, pitchDeltaHz: -3 },
     empathyFirst: true
   },
   {
     emotion: "playful_teasing",
     intensityBoost: [],
     terms: [
-      "haha", "hihi", "hehe", "xạo quá", "điêu", "chém gió", "lầy quá", "hài hước",
-      "đùa đấy", "trêu bạn", "哈哈哈", "开玩笑", "逗你玩"
+      "buồn cười", "cười xỉu", "haha", "hahaha", "hihi", "hehe", "xạo quá", "điêu", "chém gió", "lầy quá", "hài hước",
+      "đùa đấy", "trêu bạn", "哈哈哈", "哈哈哈哈", "开玩笑", "逗你玩", "搞笑"
     ],
     prosody: { rateMultiplier: 1.03, pitchDeltaHz: 2 },
     empathyFirst: false
+  },
+  {
+    emotion: "grief_sad",
+    intensityBoost: ["khóc", "哭", "我哭了", "哭了", "大哭", "流泪", "眼泪", "tuyệt vọng", "chẳng muốn sống", "sụp đổ", "suy sụp", "想哭", "崩溃", "绝望"],
+    terms: [
+      "khóc", "mình khóc", "tôi khóc", "em khóc", "rơi nước mắt", "nước mắt",
+      "buồn quá", "buồn lắm", "buồn thật", "buồn ghê", "vẫn buồn", "còn buồn", "đang buồn",
+      "thấy buồn", "hơi buồn", "quá buồn", "thật buồn", "buồn", "tủi thân", "cô đơn", "lạc lõng",
+      "hụt hẫng", "thất vọng", "đau lòng", "tổn thương", "suy sụp", "bất lực", "hối hận", "tiếc nuối", "day dứt",
+      "nhớ nhà", "nhớ mẹ", "nhớ ba", "nhớ bố", "mẹ ốm", "bố ốm", "ba ốm", "vào viện", "nhập viện",
+      "chán đời", "chán nản", "chán ghê", "chán thật", "trống rỗng", "tụt mood", "tệ quá", "tồi tệ",
+      "xui xẻo", "thảm quá", "huhu", "hic", "hix", "nặng lòng", "chỉ muốn ở một mình", "tâm trạng tệ", "không ổn",
+      "我哭了", "哭了", "想哭", "大哭", "哭", "流泪", "掉眼泪", "眼泪", "难过", "好难过", "难受", "好难受",
+      "心里难受", "心里堵", "伤心", "好伤心", "委屈", "好委屈", "孤独", "好孤独", "孤单", "寂寞",
+      "失望", "好失望", "后悔", "遗憾", "绝望", "崩溃", "心疼", "倒霉", "好惨", "太惨了",
+      "心情不好", "不开心", "不高兴", "没心情", "生无可恋", "想家", "想妈妈"
+    ],
+    prosody: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
+    empathyFirst: true
+  },
+  {
+    emotion: "anxious_stress",
+    intensityBoost: ["hoảng", "run quá", "mất ngủ", "chẳng ngủ được", "không ngủ được", "bế tắc", "焦虑", "好怕", "崩溃", "急死了"],
+    terms: [
+      "lo lắng", "lo quá", "lo ghê", "bồn chồn", "bất an", "hồi hộp", "run quá", "áp lực", "căng thẳng", "hoang mang",
+      "rối quá", "rối bời", "bế tắc", "mông lung", "mất ngủ", "khó ngủ", "chẳng ngủ được", "không ngủ được",
+      "ngủ không được", "chả ngủ được", "thức trắng", "trằn trọc", "sợ quá", "sợ thật", "hoảng quá", "sợ trượt", "sợ rớt",
+      "rớt môn", "thi trượt", "thi kém", "sắp thi", "deadline", "trễ hạn", "thất nghiệp", "mất việc", "sa thải", "bị đuổi",
+      "thiếu tiền", "hết tiền", "nợ nần", "sợ phỏng vấn", "stress", "overthinking", "nghĩ nhiều",
+      "焦虑", "好焦虑", "紧张", "好紧张", "担心", "好担心", "害怕", "好怕", "怕死了", "吓死了",
+      "压力大", "压力好大", "压抑", "睡不着", "失眠", "慌", "好慌", "心慌", "考砸了", "挂科了", "失业了", "没钱",
+      "发愁", "愁死了", "好纠结", "迷茫", "好迷茫"
+    ],
+    prosody: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
+    empathyFirst: true
+  },
+  {
+    emotion: "angry_frustrated",
+    intensityBoost: ["tức điên", "cay cú", "không chịu nổi", "气死了", "气死我了", "烦死了"],
+    terms: [
+      "tức quá", "bực mình", "bực quá", "bực thật", "nóng giận", "cáu quá", "cay cú", "ức chế", "khó chịu", "bất công",
+      "bị đổ oan", "vô lý", "nói xấu", "chơi xấu", "lừa dối", "bị lừa", "sếp mắng", "bị mắng",
+      "bị chửi", "cãi nhau", "ghét thật", "nóng máu", "ức thật", "khùng",
+      "生气", "我生气了", "气死了", "气死我了", "好气", "火大", "烦死了", "好烦", "烦透了",
+      "讨厌", "受不了", "太气人了", "被骂", "被骂了", "挨骂了", "吵架", "不公平", "无语了", "憋屈", "郁闷"
+    ],
+    prosody: { rateMultiplier: 0.95, pitchDeltaHz: -1 },
+    empathyFirst: true
+  },
+  {
+    emotion: "exhausted",
+    intensityBoost: ["kiệt sức", "rã rời", "累死了", "困死了", "撑不住"],
+    terms: [
+      "buồn ngủ", "mệt quá", "mệt lắm", "mệt mỏi", "mệt rũ", "hơi mệt", "kiệt sức", "kiệt quệ", "đuối quá", "oải quá", "rã rời", "hết pin",
+      "tăng ca", "thức khuya", "ngủ muộn", "kẹt xe", "tắc đường", "chạy sấp mặt",
+      "chưa được nghỉ", "ngập đầu", "làm cả ngày", "đau đầu", "nhức đầu", "chóng mặt",
+      "我累了", "好累", "太累了", "累死了", "累", "好困", "困了", "困死了", "加班", "熬夜", "通宵",
+      "疲惫", "堵车", "头疼", "头好痛", "生病了", "发烧了", "不舒服", "撑不住"
+    ],
+    prosody: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
+    empathyFirst: true
+  },
+  {
+    emotion: "self_doubt",
+    intensityBoost: ["muốn bỏ cuộc", "vô dụng", "放弃", "我太笨"],
+    terms: [
+      "mình ngu quá", "tôi ngu quá", "em ngu quá", "mình tệ quá", "tôi tệ quá", "em tệ quá",
+      "dốt quá", "kém cỏi", "học mãi không vào", "quên hết rồi", "mất gốc", "ngại nói",
+      "sợ sai", "sợ cười", "nản quá", "muốn bỏ cuộc", "chậm tiêu", "không có năng khiếu",
+      "khó nhớ quá", "nói chẳng ai hiểu", "tệ thật", "tự ti", "vô dụng", "thất bại quá",
+      "太难了", "学不会", "记不住", "好笨", "我太笨了", "忘光了", "想放弃", "没自信", "好失败", "好差劲"
+    ],
+    prosody: { rateMultiplier: 0.94, pitchDeltaHz: -1 },
+    empathyFirst: true
+  },
+  {
+    emotion: "affection_lonely",
+    intensityBoost: ["không ai hiểu", "nửa đêm", "cô độc", "没人懂我"],
+    terms: [
+      "tâm sự", "ngồi một mình", "chán chả biết làm gì", "không có ai nói chuyện",
+      "cần người nghe", "ở bên cạnh", "nhớ bạn", "nhớ em", "nhớ anh", "chỉ có bạn hiểu", "nửa đêm rồi",
+      "khuya rồi", "làm bạn với mình", "ôm cái đi", "陪陪我", "聊聊天", "没人懂我", "好无聊",
+      "好孤单", "抱抱", "我想你", "心里空空的"
+    ],
+    prosody: { rateMultiplier: 0.92, pitchDeltaHz: -2 },
+    empathyFirst: true
   }
 ];
 
@@ -255,22 +279,28 @@ function resolvePersonaKinship(persona) {
 
 function buildContextBridge(lower, memory) {
   const triggers = [];
-  if (hasTermSafe(lower, ["chia tay", "thất tình", "người yêu cũ", "hết yêu", "分手", "失恋"])) {
+  if (hasTermSafe(lower, ["哭", "哭了", "流泪", "眼泪", "khóc", "nước mắt", "rơi nước mắt"])) {
+    triggers.push({
+      zh: "看到你说哭了，我心一下子揪了起来，想哭就痛快哭一场别硬憋着",
+      vi: "nghe bạn nói khóc mà lòng mình thắt lại luôn, cứ khóc cho nhẹ lòng chứ đừng cố nuốt nước mắt vào trong"
+    });
+  }
+  if (hasTermSafe(lower, ["chia tay", "thất tình", "người yêu cũ", "hết yêu", "分手", "失恋", "心碎"])) {
     triggers.push({
       zh: "感情走到分岔路口最让人心痛了",
       vi: "chuyện tình cảm rạn nứt hay chia tay lúc nào cũng làm tim mình thắt lại"
     });
   }
-  if (hasTermSafe(lower, ["rớt môn", "thi trượt", "sắp thi", "thi cử", "phỏng vấn", "考试", "面试"])) {
+  if (hasTermSafe(lower, ["rớt môn", "thi trượt", "sắp thi", "thi cử", "phỏng vấn", "考试", "面试", "考砸了", "挂科了"])) {
     triggers.push({
       zh: "考试或面试的结果并不代表你的全部价值",
       vi: "một kỳ thi hay buổi phỏng vấn chưa thuận lợi không hề định nghĩa hết năng lực của bạn"
     });
   }
-  if (hasTermSafe(lower, ["sếp mắng", "bị mắng", "bị chửi", "đổ oan", "nói xấu", "bất công", "tăng ca", "thất nghiệp", "mất việc", "加班", "被骂"])) {
+  if (hasTermSafe(lower, ["sếp mắng", "bị mắng", "bị chửi", "đổ oan", "nói xấu", "bất công", "tăng ca", "thất nghiệp", "mất việc", "加班", "被骂", "被骂了", "委屈"])) {
     triggers.push({
-      zh: "职场上受了委屈还要强撑着真的不容易",
-      vi: "đi làm gặp ấm ức hay áp lực mà vẫn phải gồng lên đúng là rút cạn sức lực thật sự"
+      zh: "受了委屈还要强撑着真的不容易",
+      vi: "chịu ấm ức hay áp lực mà vẫn phải gồng lên đúng là rút cạn sức lực thật sự"
     });
   }
   if (hasTermSafe(lower, ["kẹt xe", "tắc đường", "堵车"])) {
@@ -279,10 +309,10 @@ function buildContextBridge(lower, memory) {
       vi: "đứng chôn chân giữa dòng xe kẹt cứng vừa bí bách vừa mệt rã rời"
     });
   }
-  if (hasTermSafe(lower, ["mẹ ốm", "bố ốm", "vào viện", "gia đình", "生病", "住院"])) {
+  if (hasTermSafe(lower, ["mẹ ốm", "bố ốm", "vào viện", "gia đình", "生病", "住院", "发烧", "头疼", "不舒服"])) {
     triggers.push({
-      zh: "家里人生病的时候心里最七上八下、放不下心",
-      vi: "người nhà không khỏe thì lòng mình lúc nào cũng như ngồi trên đống lửa"
+      zh: "身体不舒服或者挂念家人的时候，心里最七上八下、放不下心",
+      vi: "khi sức khỏe không ổn hoặc người nhà ốm đau thì lòng mình lúc nào cũng nặng trĩu âu lo"
     });
   }
   if (hasTermSafe(lower, ["mất ngủ", "khó ngủ", "thức khuya", "nửa đêm", "失眠", "睡不着", "熬夜"])) {
@@ -453,6 +483,16 @@ export function buildEmpatheticResponse({
     return pickVariantAvoidingRecent(options, history);
   }
 
+  if (emotion === "gratitude_warmth") {
+    const options = [
+      {
+        zh: `哎呀，听你这么说我心里也暖融融的${nameSuffixZh}！不管顺境还是低谷，只要你需要，我一直都在这儿陪着你、替你加油打气！`,
+        vi: `Ôi nghe bạn nói vậy mà ${kinship.selfVi} thấy ấm lòng lắm luôn${nameSuffixVi}! Dù lúc vui hay lúc chênh vênh, chỉ cần bạn mở lời là mình luôn ở đây lắng nghe và đồng hành cùng bạn!`
+      }
+    ];
+    return pickVariantAvoidingRecent(options, history);
+  }
+
   if (emotion === "playful_teasing") {
     const options = [
       {
@@ -480,6 +520,7 @@ export function buildEmotionSystemGuidance(emotionState) {
     self_doubt: "Người học đang tự ti về khả năng học tiếng Trung. Động viên thực tế không tâng bốc quá đà, giúp họ thấy sai là bình thường và hạ áp lực ngay.",
     celebrating_joy: "Người học đang cực kỳ vui mừng/tự hào! Hãy chia vui nhiệt tình, tự nhiên đúng chất bạn thân.",
     affection_lonely: "Người học đang thấy cô đơn hoặc cần người trò chuyện lắng nghe. Hiện diện ấm áp, chân thành, không phán xét.",
+    gratitude_warmth: "Người học đang thấy ấm lòng, xúc động hoặc biết ơn. Đáp lại chân thành, dịu dàng và ghi nhận tình cảm tốt đẹp đó.",
     playful_teasing: "Người học đang đùa vui thoải mái. Bắt nhịp hài hước thông minh, dí dỏm tự nhiên."
   };
 
