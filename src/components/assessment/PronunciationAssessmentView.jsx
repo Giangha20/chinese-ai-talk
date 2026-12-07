@@ -183,6 +183,7 @@ export default function PronunciationAssessmentView({ initialSentence = "你好�
 
   const handlePlaySample = (text, rate = 1.0) => {
     if (!text || !text.trim()) return;
+    speechService.unlockAudio();
     setPlayingSampleText(text);
     speechService.playSample({
       text: text.trim(),

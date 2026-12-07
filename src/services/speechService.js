@@ -30,6 +30,8 @@ class SpeechService {
     this.activeObjectUrl = null;
     this.offlineManifest = null;
     this.offlineManifestPromise = null;
+    this.apiAvailable = null;
+    this.apiProbePromise = null;
 
     if (typeof window !== "undefined") {
       if (this.synth) {
@@ -37,6 +39,14 @@ class SpeechService {
         if (this.synth.onvoiceschanged !== undefined) {
           this.synth.onvoiceschanged = () => this.initVoices();
         }
+      }
+
+      // Preload offline manifest & probe backend capability early so button taps can execute synchronously on mobile
+      this.loadOfflineManifest();
+      if (!this.isNativeApp() || this.getServerBaseUrl()) {
+        this.probeTtsApi();
+      } else {
+        this.apiAvailable = false;
       }
 
       // Passive capture listener ensures mobile browsers (iOS Safari / Android Chrome)
@@ -403,6 +413,56 @@ class SpeechService {
     return (localStorage.getItem("chinese_ai_server_url") || "").replace(/\/+$/, "");
   }
 
+  async probeTtsApi() {
+    if (this.apiProbePromise) return this.apiProbePromise;
+    if (typeof window === "undefined" || typeof fetch !== "function") return false;
+    const serverBase = this.getServerBaseUrl();
+    const url = serverBase ? `${serverBase}/api/health` : "/api/health";
+    this.apiProbePromise = fetch(url, { signal: AbortSignal.timeout(1800) })
+      .then(async (res) => {
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (!res.ok || !ct.includes("application/json")) {
+          this.apiAvailable = false;
+          return false;
+        }
+        const json = await res.json().catch(() => null);
+        this.apiAvailable = Boolean(json && json.neuralVoices > 0);
+        return this.apiAvailable;
+      })
+      .catch(() => {
+        this.apiAvailable = false;
+        return false;
+      });
+    return this.apiProbePromise;
+  }
+
+  resolveOfflineUrlFromManifest(manifest, text, voiceProfile = null) {
+    if (!manifest || typeof manifest !== "object") return null;
+    const clean = String(text || "").trim();
+    if (!clean) return null;
+    const noPunct = clean.replace(/[。？！?!.]+$/g, "");
+    const neuralId = voiceProfile?.neuralVoiceId || "";
+    const profileId = voiceProfile?.id || "";
+    const gender = voiceProfile?.gender || "";
+    const candidates = [
+      neuralId ? `${neuralId}::${clean}` : "",
+      neuralId ? `${neuralId}::${noPunct}` : "",
+      profileId ? `${profileId}::${clean}` : "",
+      gender ? `${gender}::${clean}` : "",
+      gender ? `${gender}::${noPunct}` : "",
+      clean,
+      noPunct
+    ].filter(Boolean);
+    for (const key of candidates) {
+      if (manifest[key]) return `/offline-audio/${manifest[key]}`;
+    }
+    return null;
+  }
+
+  getOfflineAudioUrlSync(text, voiceProfile = null) {
+    return this.resolveOfflineUrlFromManifest(this.offlineManifest, text, voiceProfile);
+  }
+
   async loadOfflineManifest() {
     if (this.offlineManifest) return this.offlineManifest;
     if (typeof window === "undefined" || typeof fetch !== "function") return null;
@@ -423,42 +483,28 @@ class SpeechService {
 
   async getOfflineAudioUrl(text, voiceProfile = null) {
     const manifest = await this.loadOfflineManifest();
-    if (!manifest) return null;
-    const clean = String(text || "").trim();
-    const noPunct = clean.replace(/[。？！?!.]+$/g, "");
-    const neuralId = voiceProfile?.neuralVoiceId || "";
-    const profileId = voiceProfile?.id || "";
-    const gender = voiceProfile?.gender || "";
-    const candidates = [
-      neuralId ? `${neuralId}::${clean}` : "",
-      neuralId ? `${neuralId}::${noPunct}` : "",
-      profileId ? `${profileId}::${clean}` : "",
-      gender ? `${gender}::${clean}` : "",
-      gender ? `${gender}::${noPunct}` : "",
-      clean,
-      noPunct
-    ].filter(Boolean);
-    for (const key of candidates) {
-      if (manifest[key]) return `/offline-audio/${manifest[key]}`;
-    }
-    return null;
+    return this.resolveOfflineUrlFromManifest(manifest, text, voiceProfile);
   }
 
   /**
-   * Play pre-bundled offline Edge Neural MP3 file with 60fps clock-synced boundary callbacks.
+   * Play pre-bundled offline Edge Neural MP3 file with AudioContext backup & iOS-safe rate lock.
    */
-  async playOfflineBundledAudio(localUrl, { text, rate = 1.0, volume = 1.0, onStart, onBoundary, onEnd, speechId }) {
+  async playOfflineBundledAudio(localUrl, { text, voiceProfile = null, rate = 1.0, volume = 1.0, onStart, onBoundary, onEnd, onError, speechId }) {
     const audio = this.getSharedAudio() || new Audio();
-    audio.onplay = null;
-    audio.ontimeupdate = null;
-    audio.onended = null;
-    audio.onerror = null;
+    this.detachAudioElement(audio);
+    audio.setAttribute?.("playsinline", "true");
+    audio.setAttribute?.("webkit-playsinline", "true");
+    const targetRate = Number.isFinite(rate) ? Math.max(0.5, Math.min(2.0, rate)) : 1.0;
+    const clampedVol = Math.max(0, Math.min(1.0, volume));
     audio.src = localUrl;
-    audio.volume = Math.max(0, Math.min(1.0, volume));
-    audio.playbackRate = rate || 1.0;
+    audio.volume = clampedVol;
+    audio.playbackRate = targetRate;
     this.currentAudio = audio;
 
+    let started = false;
+    let fallbackEntered = false;
     let lastCueSig = "";
+
     const emitCurrentCue = () => {
       if (!this.isSpeaking || this.activeSpeechId !== speechId || !onBoundary) return;
       const cue = this.resolveCueAtTime(text, [], audio.duration, audio.currentTime);
@@ -480,8 +526,47 @@ class SpeechService {
       this.syncRafId = requestAnimationFrame(tick);
     };
 
+    const fallbackToWebAudioOrSpeech = async () => {
+      if (started || fallbackEntered || this.activeSpeechId !== speechId || !this.isSpeaking) return;
+      fallbackEntered = true;
+      if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
+      this.syncRafId = null;
+      this.detachAudioElement(audio);
+      this.currentAudio = null;
+      try {
+        const res = await fetch(localUrl);
+        if (!res.ok || this.activeSpeechId !== speechId || !this.isSpeaking) {
+          throw new Error("Offline MP3 fetch failed");
+        }
+        const buf = await res.arrayBuffer();
+        await this.playViaAudioContext(new Uint8Array(buf), {
+          text,
+          boundaries: [],
+          playbackRate: targetRate,
+          volume: Math.max(0, Math.min(1.8, clampedVol * 1.25)),
+          onStart,
+          onBoundary,
+          onEnd,
+          speechId
+        });
+      } catch {
+        if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+        this.speakFallbackWebSpeech({ text, voiceProfile, rate: targetRate, volume: clampedVol, onStart, onBoundary, onEnd, onError, speechId });
+      }
+    };
+
+    audio.onloadedmetadata = () => {
+      if (this.activeSpeechId === speechId) {
+        audio.playbackRate = targetRate;
+      }
+    };
     audio.onplay = () => {
-      if (this.activeSpeechId !== speechId) return;
+      if (fallbackEntered || this.activeSpeechId !== speechId) {
+        this.detachAudioElement(audio);
+        return;
+      }
+      started = true;
+      audio.playbackRate = targetRate;
       this.sharedAudioUnlocked = true;
       this.isSpeaking = true;
       if (onStart) onStart();
@@ -491,21 +576,21 @@ class SpeechService {
     audio.onended = () => {
       if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
       this.syncRafId = null;
-      if (this.activeSpeechId !== speechId) return;
+      if (fallbackEntered || this.activeSpeechId !== speechId) return;
       this.isSpeaking = false;
       this.currentAudio = null;
       if (onBoundary) onBoundary(null);
       if (onEnd) onEnd();
     };
     audio.onerror = () => {
-      if (this.syncRafId) cancelAnimationFrame(this.syncRafId);
-      this.syncRafId = null;
-      if (this.activeSpeechId !== speechId) return;
-      this.currentAudio = null;
-      this.speakFallbackWebSpeech({ text, rate, volume, onStart, onBoundary, onEnd, speechId });
+      fallbackToWebAudioOrSpeech();
     };
 
-    await audio.play();
+    try {
+      await audio.play();
+    } catch {
+      await fallbackToWebAudioOrSpeech();
+    }
   }
 
   /**
@@ -613,29 +698,23 @@ class SpeechService {
 
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
-    // Inside standalone Capacitor iOS IPA (no local Node server), prioritize bundled offline Edge Neural MP3 pack!
-    if (this.isNativeApp() && !this.getServerBaseUrl()) {
-      this.getOfflineAudioUrl(cleanText, effectiveProfile)
-        .then((offlineUrl) => {
-          if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
-          if (offlineUrl) {
-            return this.playOfflineBundledAudio(offlineUrl, {
-              text: cleanText,
-              rate: effectiveRate,
-              volume: clampedVolume,
-              onStart,
-              onBoundary,
-              onEnd,
-              speechId: mySpeechId
-            });
-          }
-          throw new Error("Not in offline pack");
-        })
-        .catch(() => {
-          if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
-          this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
-        });
-      return;
+    const shouldPreferLocal = (this.isNativeApp() && !this.getServerBaseUrl()) || this.apiAvailable === false;
+
+    // On mobile Web (static Vercel without /api/tts) OR standalone iOS IPA: play synchronously from offline pack or OS voices!
+    if (shouldPreferLocal) {
+      if (this.tryLocalFirstPlayback({
+        text: cleanText,
+        voiceProfile: effectiveProfile,
+        rate: effectiveRate,
+        volume: clampedVolume,
+        onStart,
+        onBoundary,
+        onEnd,
+        onError,
+        speechId: mySpeechId
+      })) {
+        return;
+      }
     }
 
     // When UI tracks boundaries OR on mobile where preloaded AudioContext backup keeps sound guaranteed,
@@ -671,6 +750,21 @@ class SpeechService {
 
     const tryFallbackViaFetchAudioCtx = async () => {
       try {
+        const offlineUrl = await this.getOfflineAudioUrl(cleanText, effectiveProfile).catch(() => null);
+        if (offlineUrl && this.activeSpeechId === mySpeechId && this.isSpeaking) {
+          await this.playOfflineBundledAudio(offlineUrl, {
+            text: cleanText,
+            voiceProfile: effectiveProfile,
+            rate: effectiveRate,
+            volume: clampedVolume,
+            onStart,
+            onBoundary,
+            onEnd,
+            onError,
+            speechId: mySpeechId
+          });
+          return;
+        }
         const res = await fetch(`${ttsUrl}&timings=1`);
         if (!res.ok || this.activeSpeechId !== mySpeechId || !this.isSpeaking) {
           throw new Error("TTS fallback fetch unavailable");
@@ -699,6 +793,21 @@ class SpeechService {
       clearTimeout(delayGuardTimer);
       this.detachAudioElement(audio);
       this.currentAudio = null;
+      const syncOfflineUrl = this.getOfflineAudioUrlSync(cleanText, effectiveProfile);
+      if (syncOfflineUrl) {
+        this.playOfflineBundledAudio(syncOfflineUrl, {
+          text: cleanText,
+          voiceProfile: effectiveProfile,
+          rate: effectiveRate,
+          volume: clampedVolume,
+          onStart,
+          onBoundary,
+          onEnd,
+          onError,
+          speechId: mySpeechId
+        });
+        return;
+      }
       if (preferWebSpeechDirectly) {
         this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       } else {
@@ -913,8 +1022,90 @@ class SpeechService {
   }
 
   /**
+   * Shared offline-pack + synchronous mobile WebSpeech router used by both Assessment & Practice modes.
+   * Returns true if playback was handled synchronously/locally without needing /api/tts.
+   */
+  tryLocalFirstPlayback({
+    text,
+    voiceProfile = null,
+    rate = 1.0,
+    volume = 1.0,
+    onStart = null,
+    onBoundary = null,
+    onEnd = null,
+    onError = null,
+    speechId
+  }) {
+    const syncUrl = this.getOfflineAudioUrlSync(text, voiceProfile);
+    if (syncUrl) {
+      this.playOfflineBundledAudio(syncUrl, {
+        text,
+        voiceProfile,
+        rate,
+        volume,
+        onStart,
+        onBoundary,
+        onEnd,
+        onError,
+        speechId
+      });
+      return true;
+    }
+
+    // If manifest hasn't loaded yet (ultra-rare first 100ms), resolve asynchronously first
+    if (!this.offlineManifest && typeof window !== "undefined") {
+      this.getOfflineAudioUrl(text, voiceProfile)
+        .then((offlineUrl) => {
+          if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+          if (offlineUrl) {
+            return this.playOfflineBundledAudio(offlineUrl, {
+              text,
+              voiceProfile,
+              rate,
+              volume,
+              onStart,
+              onBoundary,
+              onEnd,
+              onError,
+              speechId
+            });
+          }
+          throw new Error("Not in offline pack");
+        })
+        .catch(() => {
+          if (this.activeSpeechId !== speechId || !this.isSpeaking) return;
+          this.speakFallbackWebSpeech({ text, voiceProfile: voiceProfile || { gender: "female" }, rate, volume, onStart, onBoundary, onEnd, onError, speechId });
+        });
+      return true;
+    }
+
+    // Synchronously fire OS WebSpeech right inside the user tap so iOS Safari / Android Chrome preserves playback gesture!
+    const hasOsVoiceOrOffline =
+      this.getChineseVoices().length > 0 ||
+      this.isNativeApp() ||
+      (typeof navigator !== "undefined" && navigator.onLine === false);
+
+    if (hasOsVoiceOrOffline) {
+      this.speakFallbackWebSpeech({
+        text,
+        voiceProfile: voiceProfile || { gender: "female" },
+        rate,
+        volume,
+        onStart,
+        onBoundary,
+        onEnd,
+        onError,
+        speechId
+      });
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
    * Mobile-optimized sample audio playback for Pronunciation Assessment
-   * Shares unlocked <audio> + AudioContext pipeline so ALL mobile phones play reliably!
+   * Prioritizes bundled offline pack on static Web / iOS IPA, with AudioContext & synchronous WebSpeech fallbacks.
    */
   playSample({ text, rate = 1.0, voiceProfile = null, onStart = null, onEnd = null, onError = null }) {
     if (!text || !text.trim()) {
@@ -933,65 +1124,47 @@ class SpeechService {
     const mySpeechId = ++this.activeSpeechId;
     this.isSpeaking = true;
 
+    const handleSampleEnd = () => {
+      if (this.activeSpeechId !== mySpeechId) return;
+      this.isSpeaking = false;
+      this.currentAudio = null;
+      if (onEnd) onEnd();
+    };
+    const handleSampleError = (err) => {
+      if (this.activeSpeechId !== mySpeechId) return;
+      this.isSpeaking = false;
+      this.currentAudio = null;
+      if (onError) onError(err);
+      else if (onEnd) onEnd();
+    };
+
+    const shouldPreferLocal = (this.isNativeApp() && !this.getServerBaseUrl()) || this.apiAvailable === false;
+    if (shouldPreferLocal) {
+      if (this.tryLocalFirstPlayback({
+        text: cleanText,
+        voiceProfile,
+        rate,
+        volume: 1.0,
+        onStart,
+        onEnd: handleSampleEnd,
+        onError: handleSampleError,
+        speechId: mySpeechId
+      })) {
+        return;
+      }
+    }
+
     const audio = this.getSharedAudio() || new Audio();
     this.detachAudioElement(audio);
 
     const primaryUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false, voiceProfile);
     const fallbackGoogleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
 
-    if (this.isNativeApp() && !this.getServerBaseUrl()) {
-      this.getOfflineAudioUrl(cleanText, voiceProfile)
-        .then((offlineUrl) => {
-          if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
-          if (offlineUrl) {
-            return this.playOfflineBundledAudio(offlineUrl, {
-              text: cleanText,
-              rate,
-              volume: 1.0,
-              onStart,
-              onEnd: () => {
-                if (this.activeSpeechId !== mySpeechId) return;
-                this.isSpeaking = false;
-                this.currentAudio = null;
-                if (onEnd) onEnd();
-              },
-              speechId: mySpeechId
-            });
-          }
-          throw new Error("No local sample MP3");
-        })
-        .catch(() => {
-          if (!this.isSpeaking || this.activeSpeechId !== mySpeechId) return;
-          this.speakFallbackWebSpeech({
-            text: cleanText,
-            voiceProfile: voiceProfile || { gender: "female" },
-            rate,
-            onStart,
-            onEnd: () => {
-              if (this.activeSpeechId !== mySpeechId) return;
-              this.isSpeaking = false;
-              this.currentAudio = null;
-              if (onEnd) onEnd();
-            },
-            onError: (err) => {
-              if (onError) onError(err);
-            },
-            speechId: mySpeechId
-          });
-        });
-      return;
-    }
-
     let started = false;
     let fallbackTried = false;
     let settledToFallback = false;
 
-    const cleanup = () => {
-      if (this.activeSpeechId !== mySpeechId) return;
-      this.isSpeaking = false;
-      this.currentAudio = null;
-      if (onEnd) onEnd();
-    };
+    const cleanup = handleSampleEnd;
 
     const triggerWebSpeechFallback = () => {
       if (!this.isSpeaking || this.activeSpeechId !== mySpeechId) return;
@@ -1016,6 +1189,20 @@ class SpeechService {
       this.detachAudioElement(audio);
       this.currentAudio = null;
       try {
+        const offlineUrl = await this.getOfflineAudioUrl(cleanText, voiceProfile).catch(() => null);
+        if (offlineUrl && this.activeSpeechId === mySpeechId && this.isSpeaking) {
+          await this.playOfflineBundledAudio(offlineUrl, {
+            text: cleanText,
+            voiceProfile,
+            rate,
+            volume: 1.0,
+            onStart,
+            onEnd: cleanup,
+            onError: handleSampleError,
+            speechId: mySpeechId
+          });
+          return;
+        }
         const res = await fetch(`${primaryUrl}&timings=1`);
         if (!res.ok || this.activeSpeechId !== mySpeechId || !this.isSpeaking) throw new Error("Sample TTS failed");
         const payload = await res.json();
@@ -1178,7 +1365,7 @@ class SpeechService {
 
     utterance.pitch = targetPitch;
     utterance.rate = targetRate;
-    utterance.volume = volume;
+    utterance.volume = Math.max(0.05, Math.min(1.0, volume || 1.0));
 
     const zhVoices = this.getChineseVoices();
     if (zhVoices.length > 0) {
@@ -1300,7 +1487,14 @@ class SpeechService {
     };
 
     this.currentUtterance = utterance;
-    // Speak immediately! Zero delay (< 20ms)
+    // Speak immediately synchronously inside gesture stack! Zero delay (< 20ms)
+    if (this.synth.paused) {
+      try {
+        this.synth.resume();
+      } catch {
+        // ignore resume warn
+      }
+    }
     this.synth.speak(utterance);
   }
 

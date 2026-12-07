@@ -17,10 +17,12 @@ export default function DedicatedPracticeView({ onSelectForAssessment }) {
   const activeDrill = SPECIAL_PRACTICE_DRILLS.find(d => d.id === activeDrillId) || SPECIAL_PRACTICE_DRILLS[0];
 
   const handlePlayAudio = (text, rate = 1.0) => {
+    if (!text || !text.trim()) return;
+    speechService.unlockAudio();
     speechService.speak({
-      text,
+      text: text.trim(),
       rate,
-      voiceProfile: { gender: "female" }
+      voiceProfile: { neuralVoiceId: "zh-CN-XiaoxiaoNeural", gender: "female" }
     });
   };
 
