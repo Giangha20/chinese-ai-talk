@@ -168,6 +168,7 @@ export async function handleApiRequest(req, res, next) {
       status: "ok", 
       app: "CHINESE AI TALK – 智能中文口语", 
       neuralVoices: Object.keys(NEURAL_VOICES).length,
+      hasServerAi: Boolean(process.env.GEMINI_API_KEY),
       timestamp: new Date().toISOString() 
     }));
     return;
@@ -218,16 +219,29 @@ export async function handleApiRequest(req, res, next) {
         }
 
         const requestedModel = payload.model || "gemini-3.8-flash";
-        const modelsToTry = Array.from(new Set([requestedModel, "gemini-3.8-flash", "gemini-2.5-flash"]));
+        const modelsToTry = Array.from(new Set([requestedModel, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]));
         let geminiData = null;
         for (const model of modelsToTry) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const reqBody = {
+            contents: Array.isArray(payload.contents) && payload.contents.length > 0
+              ? payload.contents
+              : [{ role: "user", parts: [{ text: payload.prompt }] }]
+          };
+          if (payload.systemInstruction) {
+            reqBody.systemInstruction = typeof payload.systemInstruction === "string"
+              ? { parts: [{ text: payload.systemInstruction }] }
+              : payload.systemInstruction;
+          }
+          if (payload.generationConfig) {
+            reqBody.generationConfig = payload.generationConfig;
+          } else if (String(model).startsWith("gemini-3")) {
+            reqBody.generationConfig = { responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" } };
+          }
           const geminiRes = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: payload.prompt }] }]
-            })
+            body: JSON.stringify(reqBody)
           });
           if (geminiRes.ok) {
             geminiData = await geminiRes.json();

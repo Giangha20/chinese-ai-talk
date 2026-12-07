@@ -497,6 +497,27 @@ class SpeechService {
   }
 
   /**
+   * Calibrate neural TTS speed & pitch subtly to reflect emotional warmth or cheerfulness.
+   */
+  applyVoiceProsody(voiceProfile, baseRate = 1.0, voiceProsody = null) {
+    if (!voiceProsody) return { effectiveProfile: voiceProfile, effectiveRate: baseRate };
+    const mult = Number(voiceProsody.rateMultiplier || 1.0);
+    const effectiveRate = Math.max(0.5, Math.min(2.0, Number((baseRate * mult).toFixed(2))));
+    const deltaHz = Number(voiceProsody.pitchDeltaHz || 0);
+    if (!deltaHz) {
+      return { effectiveProfile: voiceProfile, effectiveRate };
+    }
+    const baseMatch = String(voiceProfile?.pitch || "+0Hz").match(/^([+-]?\d+)/);
+    const baseHz = baseMatch ? Number(baseMatch[1]) : 0;
+    const nextHz = Math.max(-10, Math.min(10, Math.round(baseHz + deltaHz)));
+    const pitchStr = `${nextHz >= 0 ? "+" : ""}${nextHz}Hz`;
+    return {
+      effectiveProfile: { ...(voiceProfile || {}), pitch: pitchStr },
+      effectiveRate
+    };
+  }
+
+  /**
    * Speak Chinese text with distinct 12 Neural AI Voices & real WordBoundary clock synchronization
    */
   speak({
@@ -504,6 +525,7 @@ class SpeechService {
     voiceProfile = null,
     rate = 1.0,
     volume = 1.0,
+    voiceProsody = null,
     onStart = null,
     onBoundary = null,
     onEnd = null,
@@ -517,6 +539,7 @@ class SpeechService {
     }
 
     const cleanText = text.trim();
+    const { effectiveProfile, effectiveRate } = this.applyVoiceProsody(voiceProfile, rate, voiceProsody);
 
     // Unlock mobile audio synchronously before stopping/fetching if called from a gesture
     this.unlockAudio();
@@ -531,22 +554,22 @@ class SpeechService {
       : "neural";
 
     if (ttsMode === "device_speech" || preferInstant) {
-      this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+      this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
       return;
     }
 
-    const voiceKey = this.resolveVoiceKey(voiceProfile);
+    const voiceKey = this.resolveVoiceKey(effectiveProfile);
     const clampedVolume = Math.max(0, Math.min(1.0, volume));
 
     // Inside standalone Capacitor iOS IPA (no local Node server), prioritize bundled offline Edge Neural MP3 pack!
     if (this.isNativeApp() && !this.getServerBaseUrl()) {
-      this.getOfflineAudioUrl(cleanText, voiceProfile)
+      this.getOfflineAudioUrl(cleanText, effectiveProfile)
         .then((offlineUrl) => {
           if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
           if (offlineUrl) {
             return this.playOfflineBundledAudio(offlineUrl, {
               text: cleanText,
-              rate,
+              rate: effectiveRate,
               volume: clampedVolume,
               onStart,
               onBoundary,
@@ -558,7 +581,7 @@ class SpeechService {
         })
         .catch(() => {
           if (this.activeSpeechId !== mySpeechId || !this.isSpeaking) return;
-          this.speakFallbackWebSpeech({ text: cleanText, voiceProfile, rate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
+          this.speakFallbackWebSpeech({ text: cleanText, voiceProfile: effectiveProfile, rate: effectiveRate, volume: clampedVolume, onStart, onBoundary, onEnd, onError, speechId: mySpeechId });
         });
       return;
     }
@@ -569,8 +592,8 @@ class SpeechService {
       this.speakWithTimedBoundaries({
         text: cleanText,
         voiceKey,
-        voiceProfile,
-        rate,
+        voiceProfile: effectiveProfile,
+        rate: effectiveRate,
         volume: clampedVolume,
         onStart,
         onBoundary,
@@ -583,7 +606,7 @@ class SpeechService {
     }
 
     // Standalone preview / single phrase playback via shared mobile-unlocked <audio>
-    const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, rate, false, voiceProfile);
+    const ttsUrl = this.buildTtsUrl(cleanText, voiceKey, effectiveRate, false, effectiveProfile);
     const audio = this.getSharedAudio() || new Audio();
     audio.onplay = null;
     audio.ontimeupdate = null;
@@ -685,7 +708,7 @@ class SpeechService {
     const timeoutId = setTimeout(() => controller.abort(), 3800);
 
     try {
-      const url = this.buildTtsUrl(text, voiceKey, rate, true);
+      const url = this.buildTtsUrl(text, voiceKey, rate, true, voiceProfile);
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
 

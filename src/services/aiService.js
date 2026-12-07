@@ -5,26 +5,24 @@
 import { convertToPinyin } from "./pinyinService.js";
 import { lookupKnowledgeTreasury } from "../data/knowledgeTreasury.js";
 import { lookupDictionary, searchDictionaryEntries } from "../data/dictionaryData.js";
+import {
+  hasTermSafe,
+  analyzeEmotionalState,
+  buildEmpatheticResponse,
+  buildEmotionSystemGuidance
+} from "./emotionEngine.js";
+import {
+  extractDeepUserMemory,
+  buildMemorySystemContext,
+  analyzeChineseGrammar,
+  tryConversationDepthExtension,
+  trySocialChineseCoaching,
+  tryIntelligentDecisionAdvisor,
+  buildSmartOpenReflection
+} from "./reasoningEngine.js";
 
-function escapeRegex(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * Word-boundary safe phrase matcher: prevents Latin substring traps
- * (e.g. "cảm" inside "cảm ơn", "nước" inside "Nước Nga", "hi" inside "nhiêu").
- */
 function hasTerm(lowerText, terms) {
-  for (const term of terms) {
-    const t = term.toLowerCase();
-    if (/[\u4e00-\u9fff]/.test(t)) {
-      if (lowerText.includes(t)) return true;
-    } else {
-      const re = new RegExp(`(?:^|[^a-zA-ZÀ-ỹ0-9_])${escapeRegex(t)}(?=$|[^a-zA-ZÀ-ỹ0-9_])`, "i");
-      if (re.test(lowerText)) return true;
-    }
-  }
-  return false;
+  return hasTermSafe(lowerText, terms);
 }
 
 /**
@@ -56,62 +54,6 @@ function getPersonaIdentity(persona) {
   };
 }
 
-/**
- * Scan user messages across session history to remember name, age, city, job, and life events.
- */
-function extractUserMemory(history = [], currentRaw = "", userName = "Học Viên") {
-  const memory = {
-    name: hasCustomName((userName || "").trim()) ? userName.trim() : "",
-    age: "",
-    city: "",
-    job: "",
-    relationship: "",
-    latestEvent: ""
-  };
-
-  const userTexts = [
-    ...history.filter((m) => m && m.role === "user" && (m.zh || m.text)).map((m) => String(m.zh || m.text)),
-    currentRaw
-  ].filter(Boolean);
-
-  for (const txt of userTexts) {
-    const low = txt.toLowerCase();
-
-    const nameMatch = txt.match(/(?:mình|tôi|em)\s+tên\s+(?:là\s+)?([A-ZÀ-Ỹa-zà-ỹ][\wÀ-ỹ]{1,18})/i) ||
-      txt.match(/(?:我叫|我的名字是)([\u4e00-\u9fffA-Za-z]{1,12})/);
-    if (nameMatch?.[1] && !/^(gì|ai|什么|谁)$/i.test(nameMatch[1])) {
-      memory.name = nameMatch[1].trim();
-    }
-
-    const ageMatch = txt.match(/(?:năm nay\s+)?(\d{1,2})\s*(?:tuổi|t\b|岁)/i);
-    if (ageMatch?.[1]) {
-      const n = Number(ageMatch[1]);
-      if (n >= 5 && n <= 100) memory.age = String(n);
-    }
-
-    const cityMatch = txt.match(/(?:sống ở|đang ở|ở tại|tại thành phố|tại|quê ở|住在|在)\s*(Hà Nội|Hồ Chí Minh|TP\.?\s*HCM|Sài Gòn|Đà Nẵng|Hải Phòng|Cần Thơ|Huế|Nha Trang|Đà Lạt|Bắc Ninh|Việt Nam|北京|上海|广州|深圳|河内|胡志明市|越南)/i);
-    if (cityMatch?.[1]) {
-      memory.city = cityMatch[1].trim();
-    }
-
-    const jobMatch = txt.match(/(?:làm\s+(?:nghề\s+)?|là\s+|đang\s+làm\s+)(kỹ sư[^,.?!]*?|lập trình viên[^,.?!]*?|sinh viên[^,.?!]*?|học sinh|giáo viên[^,.?!]*?|bác sĩ|nhân viên[^,.?!]*?|thiết kế[^,.?!]*?|kinh doanh[^,.?!]*?|kế toán|công nhân|bộ đội|tự do)(?=\s+(?:ở|tại|từ)|[,.?!]|$)/i) ||
-      txt.match(/(?:我是|我做|我在做)(老师|医生|学生|工程师|程序员|设计师|职员|老板)/);
-    if (jobMatch?.[1]) {
-      memory.job = jobMatch[1].trim();
-    }
-
-    if (/(chia tay|thất tình|cãi nhau với người yêu)/i.test(low)) memory.relationship = "conflict";
-    else if (/(có người yêu|đang yêu|vợ|chồng)/i.test(low)) memory.relationship = "taken";
-    else if (/(độc thân|chưa có người yêu|ế)/i.test(low)) memory.relationship = "single";
-
-    if (/(kẹt xe|tắc đường|mua xe|phỏng vấn|thi cử|cãi nhau|sếp mắng)/i.test(low)) {
-      memory.latestEvent = txt.trim();
-    }
-  }
-
-  return memory;
-}
-
 // Anti-repetition ring memory: avoids repeating identical phrasing consecutively
 const lastUsedIndices = new Map();
 
@@ -133,36 +75,7 @@ function pickNonRepetitive(categoryKey, optionsList) {
  * Detect common Chinese grammar and word order mistakes for Vietnamese learners
  */
 function checkCommonMistakes(userInput) {
-  const text = userInput.trim();
-
-  if (text.includes("也我") || text.includes("也你") || text.includes("也他")) {
-    return {
-      hasError: true,
-      corrected: text.replace("也我", "我也").replace("也你", "你也").replace("也他", "他也"),
-      explanation: "Trong tiếng Trung, phó từ '也' (cũng) bắt buộc đứng sau chủ ngữ và trước động từ/tính từ. Không nói '也我' theo thói quen tiếng Việt 'Cũng tôi', mà nói '我也' (Tôi cũng).",
-      pronunciationTip: "Chữ '也' (yě) là thanh 3. Khi đứng trước một chữ thanh 3 khác sẽ biến điệu thành thanh 2."
-    };
-  }
-
-  if (text.includes("一个书")) {
-    return {
-      hasError: true,
-      corrected: text.replace("一个书", "一本书"),
-      explanation: "Lượng từ của '书' (sách) là '本' (běn), không dùng lượng từ chung '个'. Câu chuẩn là '一本书'.",
-      pronunciationTip: "Chú ý biến điệu của '一': đứng trước thanh 3 '本' (běn), '一' đọc thành thanh 4 'yì běn'."
-    };
-  }
-
-  if (text.includes("在学校") && text.indexOf("在学校") > text.indexOf("学")) {
-    return {
-      hasError: true,
-      corrected: text.replace("学中文在学校", "在学校学中文").replace("学习中文在学校", "在学校学习中文"),
-      explanation: "Trạng ngữ chỉ nơi chốn tiếng Trung đặt '在 + địa điểm' trước động từ, ngược với tiếng Việt.",
-      pronunciationTip: "zài (thanh 4) dứt khoát, xuéxiào (thanh 2 + thanh 4)."
-    };
-  }
-
-  return { hasError: false };
+  return analyzeChineseGrammar(userInput);
 }
 
 /**
@@ -787,7 +700,7 @@ function mapCityToZh(cityVi) {
  */
 function tryUserMemoryAndIntro({ raw, lower, memory, personaInfo, nameSuffixZh, nameSuffixVi }) {
   const asksMemoryRecall =
-    /(?:nhớ\s+(?:tên|tuổi|nghề|mình|tôi)|tôi\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu)|mình\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu|vừa\s+kể|vừa\s+nói)|bạn\s+biết\s+tôi|我叫什么|我多大|我在哪|我是谁)/i.test(
+    /(?:nhớ\s+(?:tên|tuổi|nghề|sở thích|mình|tôi|chuyện)|tôi\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu|thích\s+gì)|mình\s+(?:tên|làm\s+nghề|bao\s+nhiêu\s+tuổi|ở\s+đâu|thích\s+gì|vừa\s+kể|vừa\s+nói)|bạn\s+biết\s+tôi|我叫什么|我多大|我在哪|我是谁|我喜欢什么)/i.test(
       lower
     );
 
@@ -809,6 +722,14 @@ function tryUserMemoryAndIntro({ raw, lower, memory, personaInfo, nameSuffixZh, 
     if (memory.city) {
       partsZh.push(`现在住在${mapCityToZh(memory.city)}`);
       partsVi.push(`đang ở ${memory.city}`);
+    }
+    if (memory.likes?.length) {
+      const cleanLikes = memory.likes.filter((x) => !/[\u4e00-\u9fff]/.test(x));
+      if (cleanLikes.length) partsVi.push(`thích ${cleanLikes.slice(-2).join(", ")}`);
+      partsZh.push("而且我还记得你的喜好");
+    }
+    if (memory.latestEvent && !/[\u4e00-\u9fff]/.test(memory.latestEvent)) {
+      partsVi.push(`và hồi nãy bạn có nhắc tới chuyện "${memory.latestEvent.slice(0, 60)}"`);
     }
 
     if (partsVi.length > 0) {
@@ -1367,55 +1288,6 @@ function hasCustomName(cleanLearner) {
   return Boolean(cleanLearner && cleanLearner.toLowerCase() !== "học viên");
 }
 
-/**
- * Sentiment & intent-aware fallback when no fixed domain applies (never replies cheerfully to negative distress!)
- */
-function generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi }) {
-  const isNegative = hasTerm(lower, ["mệt", "buồn", "chán", "khó", "lo", "sợ", "tệ", "thất bại", "hỏng", "bực", "tức", "nhớ", "khóc", "đau", "压力", "累", "烦", "难"]);
-  const isQuestion = isQuestionPrompt(raw, lower);
-
-  if (isNegative) {
-    return pickNonRepetitive("open_negative_empathy", [
-      {
-        zh: `听起来你现在心里有点堵或者压力不小呀${nameSuffixZh}…别自己一个人硬扛着，如果愿意的话可以慢慢讲给我听，我陪你一起想办法！`,
-        vi: `Nghe giọng điệu là thấy bạn đang có chuyện hơi nặng lòng hoặc áp lực rồi${nameSuffixVi}... Đừng giữ một mình nhé, nếu muốn bạn cứ kể cụ thể hơn chút để mình nghe và gỡ cùng bạn!`
-      }
-    ]);
-  }
-
-  if (isQuestion) {
-    if (lower.includes("为什么") || lower.includes("tại sao") || lower.includes("vì sao")) {
-      return {
-        zh: `哈哈，你这个问题还挺发散思维的${nameSuffixZh}！其实很多现象背后都跟环境习惯或自然规律有关。你自己是突然想到这个问题的吗？`,
-        vi: `Haha, câu hỏi này thú vị và gợi mở nhiều suy nghĩ ghê${nameSuffixVi}! Thực ra đằng sau mỗi hiện tượng đều có nguyên nhân thú vị gắn với quy luật tự nhiên hoặc thói quen sống. Sao tự nhiên bạn lại nghĩ tới câu này thế?`
-      };
-    }
-
-    if (lower.includes("怎么") || lower.includes("如何") || lower.includes("làm sao") || lower.includes("cách nào") || lower.includes("thế nào") || lower.includes("nên")) {
-      return {
-        zh: `如果让我给建议的话${nameSuffixZh}，把大目标拆成今天就能动手的一小步最有效！关于这件事，你目前卡在哪一环呀？`,
-        vi: `Nếu để mình góp ý nha${nameSuffixVi}, cứ chia nhỏ mục tiêu ra làm từng bước rõ ràng bắt đầu ngay hôm nay là dễ thành công nhất! Hiện tại bạn đang vướng ở khâu nào nhất?`
-      };
-    }
-
-    return {
-      zh: `嗯，这个问题可以从不同角度看呢${nameSuffixZh}！我觉得贴合自己实际情况最重要。那你自己心里目前偏向哪种看法？`,
-      vi: `Ừm, vấn đề này nhìn dưới mỗi góc độ sẽ có cái hay riêng đấy${nameSuffixVi}! Quan trọng nhất vẫn là hợp với hoàn cảnh của bạn. Riêng bạn hiện đang nghiêng về hướng nào?`
-    };
-  }
-
-  return pickNonRepetitive("open_statement", [
-    {
-      zh: `嗯嗯，我听明白你的意思啦${nameSuffixZh}！能多跟我分享一下背后的故事或者你现在的想法吗？`,
-      vi: `Ừm ừm, mình nắm được ý bạn rồi${nameSuffixVi}! Kể thêm cho mình nghe diễn biến chi tiết hoặc suy nghĩ của bạn lúc này đi?`
-    },
-    {
-      zh: `哇，有意思呀${nameSuffixZh}！平时我很少听别人这么聊呢，接下来你打算怎么继续做呀？`,
-      vi: `Oa, nghe thú vị thật đấy${nameSuffixVi}! Thế tiếp theo bạn dự định làm gì với chuyện đó?`
-    }
-  ]);
-}
-
 function ensureZhSentenceEnd(text) {
   const clean = String(text || "").trim();
   if (!clean) return "";
@@ -1562,10 +1434,11 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
     }
   }
 
-  // Contextual Live Mirror for unseen Vietnamese statements so AI directly references what you shared
+  // Contextual Live Mirror for non-negative Vietnamese statements (never override empathetic tone)
   const cleanMsg = String(message || "").trim();
   const isViStatement =
     trace.usedOpenFallback &&
+    !trace.emotionState?.isNegative &&
     cleanMsg.length >= 10 &&
     cleanMsg.length <= 100 &&
     !/[\u4e00-\u9fff]/.test(cleanMsg) &&
@@ -1581,7 +1454,7 @@ async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
       const cleanMirrorZh = data.zh.replace(/[。？！.?!]+$/g, "");
       const cleanViSummary = cleanMsg.replace(/[?!.]+$/g, "");
       const zh = `哦，听你说到“${cleanMirrorZh}”${trace.nameSuffixZh}，这句用中文表达出来也太地道了吧！能跟我多聊聊这件事的细节吗？`;
-      const vi = `Ồ, chuyện "${cleanViSummary}" của bạn nghe đáng chú ý ghê${trace.nameSuffixVi}! (Câu này tiếng Trung nói là: "${cleanMirrorZh}"). Bạn kể thêm chi tiết cho mình nghe với?`;
+      const vi = `Ồ, chuyện "${cleanViSummary}" của bạn nghe đáng chú ý ghê${trace.nameSuffixVi}! (Nói bằng tiếng Trung là: "${cleanMirrorZh}"). Bạn kể thêm chi tiết cho mình nghe với?`;
       return { ...fallbackReply, zh, pinyin: convertToPinyin(zh), vi };
     }
   }
@@ -1596,13 +1469,36 @@ export const GEMINI_MODELS = [
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", desc: "Tương thích ngược cho API key cũ" }
 ];
 
-function buildGeminiGenerationConfig(modelId) {
+function buildGeminiGenerationConfig(modelId, thinkingLevel = "low") {
   const config = { responseMimeType: "application/json" };
   if (String(modelId || "").startsWith("gemini-3")) {
     // Gemini 3.8 Flash accepts "low" | "medium" | "high" ("minimal" throws 400 Bad Request)
-    config.thinkingConfig = { thinkingLevel: "low" };
+    config.thinkingConfig = { thinkingLevel: thinkingLevel === "medium" ? "medium" : "low" };
   }
   return config;
+}
+
+/**
+ * Resolve appropriate emotion prosody when cloud LLM returns an emotion tag.
+ */
+function resolveProsodyForEmotion(emotionTag, fallbackProsody) {
+  const map = {
+    heartbreak: { rateMultiplier: 0.9, pitchDeltaHz: -3 },
+    grief_sad: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
+    sad: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
+    anxious_stress: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
+    stressed: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
+    angry_frustrated: { rateMultiplier: 0.95, pitchDeltaHz: -1 },
+    exhausted: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
+    self_doubt: { rateMultiplier: 0.94, pitchDeltaHz: -1 },
+    celebrating_joy: { rateMultiplier: 1.04, pitchDeltaHz: 2 },
+    happy: { rateMultiplier: 1.04, pitchDeltaHz: 2 },
+    playful_teasing: { rateMultiplier: 1.03, pitchDeltaHz: 2 },
+    playful: { rateMultiplier: 1.03, pitchDeltaHz: 2 },
+    affection_lonely: { rateMultiplier: 0.92, pitchDeltaHz: -2 },
+    gentle: { rateMultiplier: 0.94, pitchDeltaHz: -1 }
+  };
+  return map[String(emotionTag || "").toLowerCase()] || fallbackProsody || { rateMultiplier: 1.0, pitchDeltaHz: 0 };
 }
 
 /**
@@ -1619,10 +1515,12 @@ export async function sendChatMessage({
   geminiModel = DEFAULT_GEMINI_MODEL,
   errorCorrectionMode = "detailed"
 }) {
+  const emotionState = analyzeEmotionalState(message, history);
+  const memory = extractDeepUserMemory(history, message, userName);
   const grammarCheck = checkCommonMistakes(message);
   const trimmedKey = String(apiKey || "").trim();
 
-  // If user configured a Cloud LLM Key, invoke Gemini 3.8 Flash / OpenAI with full context
+  // If user configured a Cloud LLM Key, invoke Gemini 3.8 Flash / OpenAI with full EQ & memory context
   if (trimmedKey.length > 10) {
     const resolvedProvider = trimmedKey.startsWith("sk-") && !trimmedKey.startsWith("AIza")
       ? "openai"
@@ -1638,7 +1536,9 @@ export async function sendChatMessage({
           apiKey: trimmedKey,
           geminiModel: geminiModel || DEFAULT_GEMINI_MODEL,
           errorCorrectionMode,
-          grammarCheck
+          grammarCheck,
+          emotionState,
+          memory
         });
       } else if (resolvedProvider === "openai") {
         return await callOpenAIAPI({
@@ -1648,7 +1548,9 @@ export async function sendChatMessage({
           hskLevel,
           userName,
           apiKey: trimmedKey,
-          grammarCheck
+          grammarCheck,
+          emotionState,
+          memory
         });
       }
     } catch (err) {
@@ -1660,7 +1562,8 @@ export async function sendChatMessage({
     liveTranslateQuery: null,
     usedOpenFallback: false,
     nameSuffixZh: "",
-    nameSuffixVi: ""
+    nameSuffixVi: "",
+    emotionState
   };
   const tier1Reply = generateHumanLikeResponse({
     message,
@@ -1669,6 +1572,8 @@ export async function sendChatMessage({
     hskLevel,
     userName,
     grammarCheck,
+    emotionState,
+    memory,
     trace
   });
 
@@ -1681,14 +1586,25 @@ export async function sendChatMessage({
 }
 
 /**
- * Multi-turn Natural Human-to-Human Conversational Engine
+ * Multi-turn Natural Human-to-Human Conversational Engine with EQ & Deep Reasoning
  */
-function generateHumanLikeResponse({ message, history = [], persona, hskLevel, userName = "Học Viên", grammarCheck, trace = null }) {
+function generateHumanLikeResponse({
+  message,
+  history = [],
+  persona,
+  hskLevel,
+  userName = "Học Viên",
+  grammarCheck,
+  emotionState = null,
+  memory = null,
+  trace = null
+}) {
   const raw = message.trim();
   const lower = raw.toLowerCase();
   const personaInfo = getPersonaIdentity(persona);
-  const memory = extractUserMemory(history, raw, userName);
-  const cleanLearner = (memory.name || userName || "").trim();
+  const resolvedEmotion = emotionState || analyzeEmotionalState(raw, history);
+  const resolvedMemory = memory || extractDeepUserMemory(history, raw, userName);
+  const cleanLearner = (resolvedMemory.name || userName || "").trim();
   const custom = hasCustomName(cleanLearner);
   const nameSuffixZh = custom ? `，${cleanLearner}` : "";
   const nameSuffixVi = custom ? ` ${cleanLearner}` : "";
@@ -1700,8 +1616,21 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
     tryMetaAndTutorHelp({ lower, history, nameSuffixZh, nameSuffixVi }) ||
     trySmartUtilities(raw, lower) ||
     tryDictionaryExplain(raw, lower) ||
+    trySocialChineseCoaching({ lower, nameSuffixZh, nameSuffixVi }) ||
     phraseMatch ||
-    tryUserMemoryAndIntro({ raw, lower, memory, personaInfo, nameSuffixZh, nameSuffixVi }) ||
+    tryUserMemoryAndIntro({ raw, lower, memory: resolvedMemory, personaInfo, nameSuffixZh, nameSuffixVi }) ||
+    tryIntelligentDecisionAdvisor({ raw, lower, emotionState: resolvedEmotion, nameSuffixZh, nameSuffixVi }) ||
+    buildEmpatheticResponse({
+      raw,
+      lower,
+      emotionState: resolvedEmotion,
+      memory: resolvedMemory,
+      history,
+      persona,
+      nameSuffixZh,
+      nameSuffixVi
+    }) ||
+    tryConversationDepthExtension({ lower, history, nameSuffixZh, nameSuffixVi }) ||
     tryExplicitChoiceQuestion(raw, lower, nameSuffixZh, nameSuffixVi) ||
     respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }) ||
     (!isPersonalConversationalTurn(lower) && tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi)) ||
@@ -1709,23 +1638,39 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
     tryDynamicYesNoQuestion(raw, lower, nameSuffixZh, nameSuffixVi);
 
   if (trace) {
-    trace.liveTranslateQuery = phraseMatch?.__liveTranslateQuery || null;
+    trace.liveTranslateQuery = specificMatch?.__liveTranslateQuery || null;
     trace.usedOpenFallback = !specificMatch;
     trace.nameSuffixZh = nameSuffixZh;
     trace.nameSuffixVi = nameSuffixVi;
+    trace.emotionState = resolvedEmotion;
   }
 
-  const chosen = specificMatch || generateNaturalOpenDialogue({ raw, lower, nameSuffixZh, nameSuffixVi });
+  const chosen =
+    specificMatch ||
+    buildSmartOpenReflection({
+      raw,
+      lower,
+      emotionState: resolvedEmotion,
+      memory: resolvedMemory,
+      history,
+      nameSuffixZh,
+      nameSuffixVi
+    });
 
   const zh = chosen.zh;
   const vi = chosen.vi;
   const pinyin = convertToPinyin(zh);
 
+  // Respect emotional priority: during high-intensity distress without explicit study request, avoid cold interrupting popups unless critical
+  const suppressNudgeDuringCrisis = resolvedEmotion.empathyFirst && resolvedEmotion.intensity >= 3 && !/[\u4e00-\u9fff]/.test(raw);
+
   return {
     zh,
     pinyin,
     vi,
-    errorCorrection: grammarCheck.hasError ? {
+    emotion: resolvedEmotion.emotion,
+    voiceProsody: resolvedEmotion.voiceProsody,
+    errorCorrection: !suppressNudgeDuringCrisis && grammarCheck.hasError ? {
       userSentence: message,
       correctedSentence: grammarCheck.corrected,
       explanation: grammarCheck.explanation,
@@ -1736,7 +1681,7 @@ function generateHumanLikeResponse({ message, history = [], persona, hskLevel, u
 }
 
 /**
- * Call Gemini 3.8 Flash API (with graceful fallback to older Flash releases) with structured JSON output
+ * Call Gemini 3.8 Flash API (with graceful fallback & deep EQ/Memory instruction)
  */
 async function callGeminiAPI({
   message,
@@ -1747,7 +1692,9 @@ async function callGeminiAPI({
   apiKey,
   geminiModel = DEFAULT_GEMINI_MODEL,
   errorCorrectionMode = "detailed",
-  grammarCheck
+  grammarCheck,
+  emotionState,
+  memory
 }) {
   const modelsToTry = Array.from(new Set([
     geminiModel || DEFAULT_GEMINI_MODEL,
@@ -1760,35 +1707,45 @@ async function callGeminiAPI({
   const personaName = persona?.name || "王老师 (Cô giáo Vương)";
   const personaRole = persona?.role || "Giáo viên tiếng Trung bản xứ";
   const personaStyle = persona?.promptPersona || "Thân thiện, gần gũi, kiên nhẫn.";
-  const correctionRule = errorCorrectionMode === "gentle"
-    ? "Chỉ sửa nhẹ nếu câu người học sai nghĩa nghiêm trọng, còn không hãy để errorCorrection = null."
-    : "Kiểm tra kỹ ngữ pháp, trật tự từ và lỗi thanh điệu tiếng Trung để sửa chi tiết nếu có sai.";
+  const correctionRule = emotionState?.empathyFirst
+    ? "Người học đang chia sẻ tâm trạng/áp lực: ƯU TIÊN THẤU CẢM VÀ XOA DỊU TRƯỚC. Chỉ điền errorCorrection nếu họ thực sự viết câu tiếng Trung bị sai ngữ pháp rõ rệt, nếu là tâm sự tiếng Việt hãy để errorCorrection = null."
+    : errorCorrectionMode === "gentle"
+    ? "Chỉ sửa nhẹ nếu câu tiếng Trung sai nghĩa nghiêm trọng, còn không hãy để errorCorrection = null."
+    : "Kiểm tra tinh tế ngữ pháp, lượng từ, trật tự từ tiếng Trung để sửa nếu người học dùng tiếng Trung có lỗi.";
+
+  const memoryBlock = buildMemorySystemContext(memory);
+  const emotionBlock = buildEmotionSystemGuidance(emotionState);
+  const trimmedMsg = String(message || "").trim();
+  const isSimpleTurn = trimmedMsg.length <= 16 && emotionState?.intensity <= 1 && !isQuestionPrompt(trimmedMsg, trimmedMsg.toLowerCase());
+  const thinkingLevel = isSimpleTurn ? "low" : "medium";
 
   const systemInstruction = `
-Bạn là giáo viên / bạn đồng hành tiếng Trung AI thông minh trong ứng dụng "CHINESE AI TALK – 智能中文口语".
+Bạn là giáo viên / bạn tri kỷ tiếng Trung AI cực kỳ thông minh, sắc sảo và giàu trí tuệ cảm xúc (EQ) trong ứng dụng "CHINESE AI TALK – 智能中文口语".
 Nhân vật nhập vai: ${personaName} (${personaRole}).
 Tính cách & văn phong: ${personaStyle}.
-Tên người học: ${userName}. Hãy gọi tên người học một cách tự nhiên thân thiện khi phù hợp.
-Trình độ tiếng Trung người học: ${hskLevel}. Hãy dùng từ vựng và độ dài câu tự nhiên phù hợp trình độ này.
+Tên người học: ${userName}. Trình độ: ${hskLevel}. Hãy dùng từ vựng, thành ngữ/khẩu ngữ phù hợp trình độ và hoàn cảnh thật tự nhiên.
 
-QUY TẮC BẮT BUỘC:
-1. TRẢ LỜI TRỰC TIẾP, THÔNG MINH VÀO CÂU HỎI VÀ NGỮ CẢNH CỦA NGƯỜI NÓI như hai người trò chuyện tự nhiên ngoài đời, ghi nhớ thông tin từ các lượt trước, không né tránh, không lặp câu sáo rỗng.
-2. Nếu người học hỏi kiến thức thực tế, lịch sử, khoa học, dịch câu hoặc nhờ giải thích từ ngữ bằng tiếng Việt hay tiếng Trung: hãy trả lời chính xác rồi đặt 1 câu hỏi mở nhẹ nhàng để nối mạch hội thoại.
-3. Chế độ sửa lỗi: ${correctionRule}
-4. Trả về ĐÚNG JSON thuần (không markdown backticks):
+${memoryBlock ? `${memoryBlock}\n` : ""}${emotionBlock ? `${emotionBlock}\n` : ""}
+NGUYÊN TẮC CỐT LÕI ĐỂ CỰC KỲ KHÔN VÀ HIỂU LÒNG NGƯỜI:
+1. ĐỌC VỊ ẨN Ý & CẢM XÚC: Luôn nắm bắt tâm trạng phía sau câu chữ (mệt mỏi, tủi thân, áp lực, vui mừng, trêu đùa, bế tắc). Đáp lại chân thành như người thật, TUYỆT ĐỐI tránh văn mẫu robot ("Tôi rất tiếc khi nghe điều đó", "Mình nắm được ý bạn rồi").
+2. THÔNG MINH & THỰC TẾ: Nếu người học hỏi kiến thức, xin lời khuyên cuộc sống, so sánh A/B hoặc cần giải thích văn hóa/từ vựng — trả lời sâu sắc, có lý lẽ rõ ràng, nhớ ngữ cảnh các lượt trước và không lặp câu kết thúc sáo rỗng.
+3. NGÔN NGỮ SẠCH: Trường "vi" PHẢI thuần tiếng Việt 100% (tuyệt đối không lẫn chữ Hán trong trường "vi").
+4. Chế độ sửa lỗi: ${correctionRule}
+5. Trả về ĐÚNG JSON thuần (không markdown backticks):
 {
-  "zh": "Câu trả lời tiếng Trung giản thể tự nhiên + 1 câu hỏi nối tiếp",
+  "zh": "Câu trả lời tiếng Trung giản thể tự nhiên, có chiều sâu cảm xúc + 1 câu nối tiếp tinh tế",
   "pinyin": "Phiên âm Pinyin đầy đủ có dấu thanh điệu khớp 100% câu zh",
-  "vi": "Bản dịch tiếng Việt chuẩn xác, tự nhiên tương ứng câu zh",
+  "vi": "Bản dịch tiếng Việt tự nhiên giàu cảm xúc tương ứng câu zh (không chứa chữ Hán)",
+  "emotion": "neutral|grief_sad|heartbreak|anxious_stress|angry_frustrated|exhausted|self_doubt|celebrating_joy|affection_lonely|playful_teasing|curious",
   "errorCorrection": null hoặc {
-    "userSentence": "Câu người học vừa nói",
+    "userSentence": "Câu tiếng Trung người học vừa nói",
     "correctedSentence": "Câu tiếng Trung chuẩn bản xứ",
-    "explanation": "Giải thích lỗi ngữ pháp/từ vựng ngắn gọn bằng tiếng Việt",
+    "explanation": "Giải thích ngắn gọn dễ hiểu bằng tiếng Việt",
     "pronunciationTip": "Mẹo khẩu hình hoặc thanh điệu",
     "repeatPrompt": "Mời người học đọc lại câu chuẩn"
   }
 }
-`;
+`.trim();
 
   const contents = [];
   (history || []).slice(-16).forEach(h => {
@@ -1819,7 +1776,7 @@ QUY TẮC BẮT BUỘC:
       body: JSON.stringify({
         contents,
         systemInstruction: { parts: [{ text: systemInstruction }] },
-        generationConfig: buildGeminiGenerationConfig(model)
+        generationConfig: buildGeminiGenerationConfig(model, thinkingLevel)
       })
     });
     if (response.ok) {
@@ -1838,11 +1795,14 @@ QUY TẮC BẮT BUỘC:
   const textPart = parts.find(p => !p.thought && typeof p.text === "string") || parts[0];
   const rawText = String(textPart?.text || "").replace(/```json|```/g, "").trim();
   const parsed = JSON.parse(rawText);
+  const resolvedEmotionTag = parsed.emotion || emotionState?.emotion || "neutral";
 
   return {
     zh: parsed.zh,
     pinyin: parsed.pinyin || convertToPinyin(parsed.zh),
     vi: parsed.vi,
+    emotion: resolvedEmotionTag,
+    voiceProsody: resolveProsodyForEmotion(resolvedEmotionTag, emotionState?.voiceProsody),
     modelUsed: usedModel,
     errorCorrection: parsed.errorCorrection || (grammarCheck.hasError ? {
       userSentence: message,
@@ -1855,19 +1815,23 @@ QUY TẮC BẮT BUỘC:
 }
 
 /**
- * Call OpenAI API with structured JSON output
+ * Call OpenAI API with structured JSON output + EQ/Memory prompt
  */
-async function callOpenAIAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck: _grammarCheck }) {
+async function callOpenAIAPI({ message, history, persona, hskLevel, userName = "Học Viên", apiKey, grammarCheck, emotionState, memory }) {
   const endpoint = "https://api.openai.com/v1/chat/completions";
+  const memoryBlock = buildMemorySystemContext(memory);
+  const emotionBlock = buildEmotionSystemGuidance(emotionState);
 
   const messages = [
     {
       role: "system",
-      content: `Bạn là ứng dụng giáo viên tiếng Trung thông minh "CHINESE AI TALK – 智能中文口语". Nhân vật: ${persona.name}. Tên người học: ${userName}. Trình độ: ${hskLevel}. TRẢ LỜI TRỰC TIẾP VÀO CÂU HỎI VÀ HỎI LẠI TỰ NHIÊN NHƯ 2 NGƯỜI BẠN NÓI CHUYỆN, KHÔNG LẶP CÂU. Trả về JSON thuần: {"zh": "...", "pinyin": "...", "vi": "...", "errorCorrection": null}`
+      content: `Bạn là giáo viên / bạn đồng hành tiếng Trung AI cực kỳ thông minh và thấu cảm "CHINESE AI TALK – 智能中文口语". Nhân vật: ${persona.name} (${persona.promptPersona || ""}). Tên người học: ${userName}. Trình độ: ${hskLevel}.
+${memoryBlock ? `${memoryBlock}\n` : ""}${emotionBlock ? `${emotionBlock}\n` : ""}
+TRẢ LỜI TRỰC TIẾP, THẤU HIỂU CẢM XÚC, ĐỌC VỊ ẨN Ý, KHÔNG SÁO RỖNG ROBOT, KHÔNG LẶP CÂU. Trường "vi" phải thuần tiếng Việt 100%. Trả về JSON thuần: {"zh": "...", "pinyin": "...", "vi": "...", "emotion": "neutral|grief_sad|anxious_stress|celebrating_joy|...", "errorCorrection": null}`
     }
   ];
 
-  history.slice(-6).forEach(h => {
+  history.slice(-10).forEach(h => {
     messages.push({
       role: h.role === "user" ? "user" : "assistant",
       content: h.role === "user" ? h.zh || h.text : h.zh
@@ -1895,11 +1859,20 @@ async function callOpenAIAPI({ message, history, persona, hskLevel, userName = "
 
   const data = await response.json();
   const parsed = JSON.parse(data.choices?.[0]?.message?.content);
+  const resolvedEmotionTag = parsed.emotion || emotionState?.emotion || "neutral";
 
   return {
     zh: parsed.zh,
     pinyin: parsed.pinyin || convertToPinyin(parsed.zh),
     vi: parsed.vi,
-    errorCorrection: parsed.errorCorrection || null
+    emotion: resolvedEmotionTag,
+    voiceProsody: resolveProsodyForEmotion(resolvedEmotionTag, emotionState?.voiceProsody),
+    errorCorrection: parsed.errorCorrection || (grammarCheck?.hasError ? {
+      userSentence: message,
+      correctedSentence: grammarCheck.corrected,
+      explanation: grammarCheck.explanation,
+      pronunciationTip: grammarCheck.pronunciationTip,
+      repeatPrompt: `Hãy đọc lại câu chuẩn: "${grammarCheck.corrected}"`
+    } : null)
   };
 }

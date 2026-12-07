@@ -188,6 +188,7 @@ export default function VoiceChatRoom({
       voiceProfile: personaVoice,
       rate: speechRate,
       volume: (settings?.volume || 100) / 100,
+      voiceProsody: callbacks.voiceProsody || null,
       onStart: () => {
         setAudioBlocked(false);
         setOrbState("speaking");
@@ -241,6 +242,7 @@ export default function VoiceChatRoom({
     setAudioBlocked(false);
     setCurrentPlayingMsgId(msg.id);
     playSpeech(msg.zh, {
+      voiceProsody: msg.voiceProsody || null,
       onEnd: () => {
         setCurrentPlayingMsgId(null);
         setHighlightCue(null);
@@ -338,6 +340,8 @@ export default function VoiceChatRoom({
         zh: response.zh,
         pinyin: response.pinyin,
         vi: response.vi,
+        emotion: response.emotion || null,
+        voiceProsody: response.voiceProsody || null,
         errorCorrection: response.errorCorrection,
         modelUsed: response.modelUsed || null,
         timestamp: nowTimeLabel()
@@ -372,9 +376,10 @@ export default function VoiceChatRoom({
       // otherwise onStart reveals subtitle strictly at audio onset ms 0.
       const safetyTimer = setTimeout(revealSubtitle, 2800);
 
-      // Play neural TTS with onStart synchronization hook & tracking
+      // Play neural TTS with onStart synchronization hook & emotional prosody modulation
       setCurrentPlayingMsgId(aiMsg.id);
       playSpeech(response.zh, {
+        voiceProsody: response.voiceProsody || null,
         onStart: () => {
           clearTimeout(safetyTimer);
           revealSubtitle();
