@@ -18,6 +18,7 @@ import {
   tryConversationDepthExtension,
   trySocialChineseCoaching,
   tryIntelligentDecisionAdvisor,
+  tryDynamicContextFollowUp,
   buildSmartOpenReflection
 } from "./reasoningEngine.js";
 
@@ -465,14 +466,131 @@ function tryUnitOrCurrencyConversion(raw, lower) {
     }
   }
 
+  // Foreign currencies <-> VND (USD ~25,400, EUR ~27,500, JPY ~170, KRW ~18.5)
+  const fxRates = [
+    { re: /(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|triệu)?\s*(usd|đô la|đô mỹ|đô|美元|\$)(?=\s|$|[?!.,，。！？])/i, rate: 25400, zhName: "美元", viName: "USD" },
+    { re: /(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|triệu)?\s*(eur|euro|ơ-rô|欧元)(?=\s|$|[?!.,，。！？])/i, rate: 27500, zhName: "欧元", viName: "Euro" },
+    { re: /(\d+(?:[.,]\d+)?)\s*(vạn|万|k|nghìn|ngàn|triệu)?\s*(yên nhật|yên|jpy|日元)(?=\s|$|[?!.,，。！？])/i, rate: 170, zhName: "日元", viName: "Yên Nhật" },
+    { re: /(\d+(?:[.,]\d+)?)\s*(vạn|万|k|nghìn|ngàn|triệu)?\s*(won|krw|韩元)(?=\s|$|[?!.,，。！？])/i, rate: 18.5, zhName: "韩元", viName: "Won Hàn Quốc" }
+  ];
+  if (asksMoneyConvert) {
+    for (const fx of fxRates) {
+      const m = lower.match(fx.re);
+      if (m) {
+        const val = Number(m[1].replace(",", ".")) * scaleMultiplier(m[2]);
+        if (Number.isFinite(val) && val > 0) {
+          const vnd = Math.round(val * fx.rate);
+          const vndFmt = vnd.toLocaleString("vi-VN");
+          return {
+            zh: `按常见参考汇率算，${val}${fx.zhName}大约等于${vndFmt}越南盾哦！不过实际兑换汇率每天会稍微浮动，以银行当天牌价为准哈。`,
+            vi: `Theo tỷ giá tham khảo thị trường, ${val.toLocaleString("vi-VN")} ${fx.viName} tương đương khoảng ${vndFmt} VNĐ nhé! (Tỷ giá thực tế có thể chênh nhẹ tùy ngân hàng từng ngày).`
+          };
+        }
+      }
+    }
+  }
+
+  // Time & Length & Mass unit conversions ("1 ngày có bao nhiêu giây?", "5km bằng bao nhiêu mét?", "2 tiếng mấy phút?")
+  const unitRules = [
+    { from: /(năm\s+nhuận|năm|年)/i, to: /(ngày|hôm|天)/i, factor: (txt) => (/nhuận/i.test(txt) ? 366 : 365), fromVi: "năm", toVi: "ngày", fromZh: "年", toZh: "天" },
+    { from: /(tuần|礼拜|星期|周)/i, to: /(giờ|tiếng|小时)/i, factor: () => 168, fromVi: "tuần", toVi: "giờ", fromZh: "周", toZh: "小时" },
+    { from: /(tuần|礼拜|星期|周)/i, to: /(ngày|天)/i, factor: () => 7, fromVi: "tuần", toVi: "ngày", fromZh: "周", toZh: "天" },
+    { from: /(ngày|hôm|天)/i, to: /(giờ|tiếng|小时)/i, factor: () => 24, fromVi: "ngày", toVi: "giờ", fromZh: "天", toZh: "小时" },
+    { from: /(ngày|hôm|天)/i, to: /(phút|分钟)/i, factor: () => 1440, fromVi: "ngày", toVi: "phút", fromZh: "天", toZh: "分钟" },
+    { from: /(ngày|hôm|天)/i, to: /(giây|秒)/i, factor: () => 86400, fromVi: "ngày", toVi: "giây", fromZh: "天", toZh: "秒" },
+    { from: /(giờ|tiếng|小时)/i, to: /(phút|分钟)/i, factor: () => 60, fromVi: "giờ", toVi: "phút", fromZh: "小时", toZh: "分钟" },
+    { from: /(giờ|tiếng|小时)/i, to: /(giây|秒)/i, factor: () => 3600, fromVi: "giờ", toVi: "giây", fromZh: "小时", toZh: "秒" },
+    { from: /(phút|分钟)/i, to: /(giây|秒)/i, factor: () => 60, fromVi: "phút", toVi: "giây", fromZh: "分钟", toZh: "秒" },
+    { from: /(km|cây số|kilômét|公里|千米)/i, to: /(\bm\b|mét|米)/i, factor: () => 1000, fromVi: "km", toVi: "mét", fromZh: "公里", toZh: "米" },
+    { from: /(dặm|mile|英里)/i, to: /(km|kilômét|公里)/i, factor: () => 1.6093, fromVi: "dặm", toVi: "km", fromZh: "英里", toZh: "公里" },
+    { from: /(\bm\b|mét|米)/i, to: /(cm|centimét|xăng-ti-mét|厘米)/i, factor: () => 100, fromVi: "mét", toVi: "cm", fromZh: "米", toZh: "厘米" },
+    { from: /(tấn|吨)/i, to: /(kg|kí|kilôgam|公斤|千克)/i, factor: () => 1000, fromVi: "tấn", toVi: "kg", fromZh: "吨", toZh: "公斤" },
+    { from: /(kg|kí|kilôgam|公斤|千克)/i, to: /(\bg\b|gam|gram|克)/i, factor: () => 1000, fromVi: "kg", toVi: "gam", fromZh: "公斤", toZh: "克" }
+  ];
+  const unitNumMatch = lower.match(/(\d+(?:[.,]\d+)?)/);
+  if (unitNumMatch && /(bao nhiêu|mấy|bằng|đổi|sang|là|有几|有多少|等于)/i.test(lower)) {
+    const numVal = Number(unitNumMatch[1].replace(",", "."));
+    if (Number.isFinite(numVal) && numVal > 0 && numVal <= 1e7) {
+      for (const u of unitRules) {
+        if (u.from.test(lower) && u.to.test(lower)) {
+          const out = Number((numVal * u.factor(lower)).toFixed(4));
+          const outStr = out.toLocaleString("vi-VN");
+          return {
+            zh: `很简单哦！${numVal}${u.fromZh}等于${out}${u.toZh}！记单位换算其实找规律就行，平时生活中这个还挺常用吧？`,
+            vi: `Dễ ợt luôn! ${numVal} ${u.fromVi} bằng ${outStr} ${u.toVi} nhé! Bạn đang cần đổi đơn vị để tính bài toán hay việc hàng ngày thế?`
+          };
+        }
+      }
+    }
+  }
+
   return null;
 }
 
 /**
- * Evaluate math, temperature, or currency questions cleanly without eval().
+ * Evaluate math (arithmetic, percentages, powers, square roots), temperature, currency, or unit questions cleanly without eval().
  */
 function trySmartUtilities(raw, lower) {
-  return tryUnitOrCurrencyConversion(raw, lower) || tryArithmeticParser(raw, lower);
+  const unitAns = tryUnitOrCurrencyConversion(raw, lower);
+  if (unitAns) return unitAns;
+
+  // Percentage discount / increase / share (e.g. "20% của 500000", "500k giảm 30%", "200k tăng 15%")
+  const pctShare = lower.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:của|x|\*)\s*(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|triệu|tr)?/i);
+  if (pctShare) {
+    const pct = Number(pctShare[1].replace(",", "."));
+    const mult = pctShare[3] === "k" || pctShare[3] === "nghìn" || pctShare[3] === "ngàn" ? 1000 : pctShare[3] === "triệu" || pctShare[3] === "tr" ? 1e6 : 1;
+    const total = Number(pctShare[2].replace(",", ".")) * mult;
+    if (Number.isFinite(pct) && Number.isFinite(total)) {
+      const res = Number(((pct / 100) * total).toFixed(4));
+      return {
+        zh: `${total}的${pct}%等于${res}哦！这个折扣/比例算得还准吧？`,
+        vi: `${pct}% của ${total.toLocaleString("vi-VN")} là ${res.toLocaleString("vi-VN")} nhé!`
+      };
+    }
+  }
+  const pctAdjust = lower.match(/(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|triệu|tr)?\s*(?:được\s*)?(giảm|tăng|chiết khấu)\s*(?:đi\s*)?(\d+(?:[.,]\d+)?)\s*%/i);
+  if (pctAdjust) {
+    const mult = pctAdjust[2] === "k" || pctAdjust[2] === "nghìn" || pctAdjust[2] === "ngàn" ? 1000 : pctAdjust[2] === "triệu" || pctAdjust[2] === "tr" ? 1e6 : 1;
+    const base = Number(pctAdjust[1].replace(",", ".")) * mult;
+    const isDrop = pctAdjust[3] !== "tăng";
+    const pct = Number(pctAdjust[4].replace(",", "."));
+    if (Number.isFinite(base) && Number.isFinite(pct)) {
+      const finalVal = Number((isDrop ? base * (1 - pct / 100) : base * (1 + pct / 100)).toFixed(4));
+      return {
+        zh: `${base}${isDrop ? "打折减" : "增加"}${pct}%之后是${finalVal}哦！购物算折扣超实用！`,
+        vi: `${base.toLocaleString("vi-VN")} ${isDrop ? "giảm" : "tăng"} ${pct}% thì còn/thành ${finalVal.toLocaleString("vi-VN")} nhé!`
+      };
+    }
+  }
+
+  // Power ("2 mũ 10") or Square Root ("căn bậc hai của 144", "sqrt(144)")
+  const powMatch = lower.match(/(-?\d+(?:[.,]\d+)?)\s*(?:mũ|\^)\s*(-?\d+(?:[.,]\d+)?)/i);
+  if (powMatch) {
+    const a = Number(powMatch[1].replace(",", "."));
+    const b = Number(powMatch[2].replace(",", "."));
+    if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(b) <= 30) {
+      const val = Number(Math.pow(a, b).toFixed(6));
+      if (Number.isFinite(val)) {
+        return {
+          zh: `${a}的${b}次方等于${val}哦！指数增长是不是超级惊人？`,
+          vi: `${a} mũ ${b} bằng ${val.toLocaleString("vi-VN")} nhé!`
+        };
+      }
+    }
+  }
+  const sqrtMatch = lower.match(/(?:căn bậc (?:hai|2)\s*(?:của)?|sqrt\s*\(?)\s*(\d+(?:[.,]\d+)?)/i);
+  if (sqrtMatch) {
+    const n = Number(sqrtMatch[1].replace(",", "."));
+    if (Number.isFinite(n) && n >= 0) {
+      const s = Number(Math.sqrt(n).toFixed(6));
+      return {
+        zh: `${n}的平方根是${s}哦！`,
+        vi: `Căn bậc hai của ${n} là ${s} nhé!`
+      };
+    }
+  }
+
+  return tryArithmeticParser(raw, lower);
 }
 
 /**
@@ -559,6 +677,14 @@ function tryPhraseTranslationQuestion(raw, lower) {
     lower.includes("用中文怎么");
 
   if (!asksHowToSay) return null;
+
+  // If the question is actually asking a conceptual grammar/culture/science explanation (e.g. "Pinyin trong tiếng Trung là gì?") rather than translating a Vietnamese phrase, yield to KnowledgeTreasury/Wiki!
+  if (
+    !/(nói|dịch|怎么说)/i.test(lower) &&
+    /(bộ thủ|thanh điệu|pinyin|ngữ pháp|biến điệu|giản thể|phồn thể|lộ trình|bao nhiêu chữ|con giáp|chữ\s+)/i.test(lower)
+  ) {
+    return null;
+  }
 
   const candidatePhrase = extractPhraseToTranslate(raw);
   const candidateLower = candidatePhrase.toLowerCase();
@@ -922,11 +1048,7 @@ function matchDomainDialogue({
   const displayHour = currentHour > 12 ? currentHour - 12 : currentHour === 0 ? 12 : currentHour;
 
   const weekdaysZh = ["日", "一", "二", "三", "四", "五", "六"];
-  const weekdaysVi = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Bảy", "Thứ Sáu"];
-  weekdaysVi[5] = "Thứ Sáu";
-  weekdaysVi[6] = "Thứ Bảy";
-  const currentWeekdayZh = weekdaysZh[now.getDay()];
-  const currentWeekdayVi = weekdaysVi[now.getDay()];
+  const weekdaysVi = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 
   // 0. Relationship conflict / stress / commute / daily empathy FIRST (never stolen by dating/weather checks)
   if (hasTerm(lower, ["cãi nhau", "chia tay", "thất tình", "đau lòng", "tổn thương", "giận nhau", "吵架", "分手", "难过"])) {
@@ -989,7 +1111,7 @@ function matchDomainDialogue({
     ]);
   }
 
-  // 3. Explicit Clock Time & Date Queries (never hijack "bây giờ học...")
+  // 3. Explicit Clock Time, Date, Year & Calendar Queries
   const asksTimeExplicitly =
     hasTerm(lower, ["几点", "现在几点", "mấy giờ", "xem giờ", "mấy h"]) ||
     /^(?:bây giờ là mấy|hiện tại là mấy|cho hỏi mấy giờ)/i.test(lower);
@@ -999,10 +1121,36 @@ function matchDomainDialogue({
       vi: `Bây giờ là ${displayHour} giờ ${currentMinute} phút ${timePeriodVi} rồi đó! Thời gian trôi nhanh ghê, hôm nay bạn tính sinh hoạt đến mấy giờ thì nghỉ?`
     };
   }
-  if (hasTerm(lower, ["星期几", "礼拜几", "thứ mấy", "ngày mấy", "hôm nay ngày bao nhiêu", "今天几号"])) {
+  if (hasTerm(lower, ["năm nay năm", "năm bao nhiêu", "năm mấy", "今年是哪年", "今年几几年"])) {
+    const yr = now.getFullYear();
     return {
-      zh: `今天是星期${currentWeekdayZh}，${now.getMonth() + 1}月${now.getDate()}号。你周末有什么好玩的安排吗？`,
-      vi: `Hôm nay là ${currentWeekdayVi}, ngày ${now.getDate()} tháng ${now.getMonth() + 1}. Cuối tuần này bạn có kế hoạch gì vui chưa?`
+      zh: `今年是${yr}年啦！新的一年里你最想完成哪个小目标呀？`,
+      vi: `Năm nay là năm ${yr} rồi đó! Trong năm ${yr} này bạn có mục tiêu gì tâm đắc nhất không?`
+    };
+  }
+  if (hasTerm(lower, ["ngày mai thứ mấy", "ngày mai ngày mấy", "hôm qua thứ mấy", "星期几", "礼拜几", "thứ mấy", "ngày mấy", "hôm nay ngày bao nhiêu", "今天几号"])) {
+    const offset = lower.includes("ngày mai") ? 1 : lower.includes("hôm qua") ? -1 : 0;
+    const target = new Date(now.getTime() + offset * 86400000);
+    const labelZh = offset === 1 ? "明天" : offset === -1 ? "昨天" : "今天";
+    const labelVi = offset === 1 ? "Ngày mai" : offset === -1 ? "Hôm qua" : "Hôm nay";
+    const tWeekdayZh = weekdaysZh[target.getDay()];
+    const tWeekdayVi = weekdaysVi[target.getDay()];
+    return {
+      zh: `${labelZh}是星期${tWeekdayZh}，${target.getMonth() + 1}月${target.getDate()}号。你近期有什么安排吗？`,
+      vi: `${labelVi} là ${tWeekdayVi}, ngày ${target.getDate()} tháng ${target.getMonth() + 1}. Bạn có kế hoạch gì sắp tới chưa?`
+    };
+  }
+
+  // AI Capabilities & Emotional Self-Description
+  if (
+    hasTerm(lower, [
+      "bạn biết làm gì", "bạn trả lời được gì", "bạn có thông minh", "thông minh đến đâu",
+      "bạn hiểu cảm xúc", "你聪明吗", "你能做什么", "你会什么"
+    ])
+  ) {
+    return {
+      zh: `我可不仅仅只会背课本哦${nameSuffixZh}！我能跟你用自然地道的中文和越南语聊百科科学、历史地理、逻辑计算、职场情感选择，也能读懂你的喜怒哀乐并陪你把烦恼慢慢理顺。你现在想随便考我一道什么题，还是想跟我吐吐槽？`,
+      vi: `Mình không chỉ biết mỗi dạy sách giáo khoa đâu nhé${nameSuffixVi}! Bạn có thể hỏi mình từ kiến thức khoa học, lịch sử, đời sống, tính toán đổi đơn vị, dịch & sửa lỗi tiếng Trung HSK 1–6, tư vấn tình huống thực tế, cho đến tâm sự mọi cung bậc cảm xúc vui buồn. Bạn muốn thử hỏi ngay một câu bất kỳ không?`
     };
   }
 
@@ -1103,8 +1251,9 @@ function matchDomainDialogue({
     ]);
   }
 
-  // 7. Weather (requires actual weather/temperature words — no hijacking hotpot or cold behavior)
+  // 7. Weather (requires actual weather/temperature words — no hijacking science why-questions or hotpot)
   if (
+    !/(?:tại sao|vì sao|nguyên nhân|hình thành|làm thế nào để có|为什么会|为什么)/i.test(lower) &&
     hasTerm(lower, [
       "天气", "下雨", "好冷", "好热", "气温", "thời tiết", "trời mưa", "trời nắng", "trời lạnh",
       "trời nóng", "nóng muốn xỉu", "nóng bức", "nóng quá", "lạnh quá", "dự báo thời tiết", "độ c", "độ f"
@@ -1308,7 +1457,7 @@ function isPersonalConversationalTurn(lower) {
 function shouldQueryLiveWiki(raw) {
   const clean = String(raw || "").trim();
   const lower = clean.toLowerCase();
-  if (clean.length < 4 || clean.length > 140) return false;
+  if (clean.length < 3 || clean.length > 180) return false;
   if (
     /^(haha|hihi|hehe|ok|oke|okay|ừ|uh|à|ờ|vâng|dạ|cảm ơn|thanks|xin chào|hello|hi|chào|bye|tạm biệt|không có gì)\b/i.test(
       lower
@@ -1317,8 +1466,13 @@ function shouldQueryLiveWiki(raw) {
     return false;
   }
 
+  const isPracticalSelfHelp =
+    /^(?:làm sao để|làm thế nào để|cách để|cách nào để|bí quyết|tập thói quen)/i.test(lower) &&
+    !/(nguyên lý|hoạt động|lịch sử|ai sáng lập|khái niệm)/i.test(lower);
+  if (isPracticalSelfHelp) return false;
+
   const hasFactCue =
-    /(là ai|là gì|ở đâu|nằm ở|tại sao|vì sao|khi nào|bao nhiêu|nước nào|thủ đô|lịch sử|tiểu sử|kể về|nói về|giải thích|tìm hiểu|biết về|có biết|tra cứu|ai phát minh|ai sáng lập|của nước nào|谁是|是谁|是什么|在哪|为什么|介绍一下|怎么形成)/i.test(
+    /(là ai|là gì|ở đâu|nằm ở|tại sao|vì sao|khi nào|bao nhiêu|nước nào|thủ đô|lịch sử|tiểu sử|kể về|nói về|giải thích|tìm hiểu|biết về|có biết|tra cứu|ai phát minh|ai sáng lập|tác giả của|của nước nào|nguyên lý|hoạt động|khái niệm|định nghĩa|phân biệt|nước lớn nhất|sông dài nhất|đỉnh cao nhất|dân số|who is|what is|谁是|是谁|是什么|在哪|为什么|介绍一下|怎么形成|什么原理)/i.test(
       lower
     );
   if (hasFactCue) return true;
@@ -1328,21 +1482,49 @@ function shouldQueryLiveWiki(raw) {
   const startsPronoun = /^(?:bạn|mình|tôi|em|anh|chị|hôm nay|ngày mai|tuần|你|我|今天|明天)\b/i.test(lower);
   if (/[?？]$/.test(clean) && !startsPronoun) return true;
 
-  // Only match capitalized multi-word proper-noun topics in Latin script (never casual spoken Chinese STT)
-  return !startsPronoun && !/[\u4e00-\u9fff]/.test(clean) && /^[A-ZÀ-Ỹ][^\s]+(?:\s+[^\s]+){1,5}$/.test(clean);
+  // Match proper-noun topics in Latin script (never casual spoken Chinese STT)
+  return !startsPronoun && !/[\u4e00-\u9fff]/.test(clean) && /^[A-ZÀ-Ỹ][^\s]+(?:\s+[^\s]+){0,5}$/.test(clean);
 }
 
-async function fetchDirectCorsWiki(rawQuery) {
-  const cleanTopic = rawQuery
-    .replace(/^(?:cho hỏi|bạn biết|nói về|kể về|ai là|cái gì là|tại sao)\s+/i, "")
-    .replace(/\s+(?:là ai|là gì|ở đâu|nằm ở đâu|như thế nào)\s*[?!.]*$/i, "")
-    .replace(/[?!？！]+$/g, "")
-    .trim();
-  if (!cleanTopic || cleanTopic.length < 2) return null;
+async function corsTranslateText(text, targetLang = "zh-CN") {
+  const clean = String(text || "").trim();
+  if (!clean) return "";
+  const isZhTarget = targetLang.startsWith("zh");
+  const sl = /[\u4e00-\u9fff]/.test(clean) && !isZhTarget ? "zh-CN" : "auto";
+  try {
+    const res = await fetch(
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`,
+      { signal: AbortSignal.timeout(2600) }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const joined = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || "").join("").trim() : "";
+      if (joined) return joined;
+    }
+  } catch {
+    // Fallback to MyMemory CORS endpoint
+  }
+  try {
+    const srcPair = sl === "auto" ? (isZhTarget ? "vi" : "en") : sl;
+    const res = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 420))}&langpair=${encodeURIComponent(srcPair)}|${encodeURIComponent(targetLang)}`,
+      { signal: AbortSignal.timeout(2600) }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const txt = String(data?.responseData?.translatedText || "").trim();
+      if (txt && !txt.toUpperCase().includes("MYMEMORY WARNING")) return txt;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
 
+async function fetchDirectCorsWikiLang(lang, cleanTopic) {
   try {
     const sRes = await fetch(
-      `https://vi.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+      `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         cleanTopic
       )}&format=json&srlimit=1&origin=*`,
       { signal: AbortSignal.timeout(2500) }
@@ -1352,33 +1534,77 @@ async function fetchDirectCorsWiki(rawQuery) {
     if (!topTitle) return null;
 
     const pRes = await fetch(
-      `https://vi.wikipedia.org/w/api.php?action=query&prop=langlinks|extracts&exintro=1&explaintext=1&exsentences=2&lllang=zh&titles=${encodeURIComponent(
+      `https://${lang}.wikipedia.org/w/api.php?action=query&prop=langlinks|extracts&exintro=1&explaintext=1&exsentences=2&lllang=zh&titles=${encodeURIComponent(
         topTitle
       )}&format=json&origin=*`,
       { signal: AbortSignal.timeout(2500) }
     );
     const pJson = await pRes.json();
     const page = Object.values(pJson?.query?.pages || {})[0];
-    const viText = String(page?.extract || "").replace(/\([^)]*\)/g, "").trim();
+    const rawExtract = String(page?.extract || "").replace(/\([^)]*\)/g, "").trim();
+    if (!rawExtract || rawExtract.length < 15) return null;
+
+    let zhExtract = "";
     const zhTitle = page?.langlinks?.[0]?.["*"];
-    if (!viText || !zhTitle) return null;
+    if (zhTitle || lang === "zh") {
+      const targetZhTitle = lang === "zh" ? page.title || topTitle : zhTitle;
+      const zRes = await fetch(`https://zh.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(targetZhTitle)}`, {
+        headers: { "Accept-Language": "zh-cn" },
+        signal: AbortSignal.timeout(2400)
+      }).catch(() => null);
+      if (zRes?.ok) {
+        const zJson = await zRes.json();
+        zhExtract = String(zJson?.extract || "")
+          .replace(/（[^）]*）/g, "")
+          .replace(/\([^)]*\)/g, "")
+          .split(/(?<=[。！？])/)[0]
+          ?.trim() || "";
+      }
+    }
+    if (!zhExtract || !/[\u4e00-\u9fff]/.test(zhExtract)) {
+      zhExtract = await corsTranslateText(rawExtract.slice(0, 220), "zh-CN");
+    }
+    if (!zhExtract || !/[\u4e00-\u9fff]/.test(zhExtract)) return null;
 
-    const zRes = await fetch(`https://zh.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(zhTitle)}`, {
-      headers: { "Accept-Language": "zh-cn" },
-      signal: AbortSignal.timeout(2500)
-    });
-    const zJson = await zRes.json();
-    const zhExtract = String(zJson?.extract || "")
-      .replace(/（[^）]*）/g, "")
-      .replace(/\([^)]*\)/g, "")
-      .split(/(?<=[。！？])/)[0]
-      ?.trim();
-    if (!zhExtract || zhExtract.length < 6) return null;
+    let viText = lang === "vi" ? rawExtract : "";
+    if (!viText || /[\u4e00-\u9fff]/.test(viText)) {
+      viText = await corsTranslateText(rawExtract.slice(0, 240), "vi");
+    }
+    if (!viText || /[\u4e00-\u9fff]/.test(viText)) return null;
 
-    return { status: "ok", source: "wiki-cors", title: page.title || topTitle, zh: zhExtract, vi: viText.slice(0, 175) };
+    return { status: "ok", source: `wiki-cors-${lang}`, title: page.title || topTitle, zh: zhExtract, vi: viText.slice(0, 200) };
   } catch {
     return null;
   }
+}
+
+async function fetchDirectCorsWiki(rawQuery) {
+  const cleanTopic = String(rawQuery || "")
+    .replace(/^(?:cho hỏi|xin hỏi|bạn biết|bạn có biết|nói về|kể về|giải thích về|giải thích|ai là|cái gì là|tại sao lại|tại sao|vì sao|请问|什么是|谁是|为什么)\s+/i, "")
+    .replace(/\s+(?:là ai|là gì|ở đâu|nằm ở đâu|như thế nào|ra sao|是谁|是什么)\s*[?!.]*$/i, "")
+    .replace(/[?!？！。.]+$/g, "")
+    .trim();
+  if (!cleanTopic || cleanTopic.length < 2) return null;
+
+  if (/[\u4e00-\u9fff]/.test(cleanTopic)) {
+    return await fetchDirectCorsWikiLang("zh", cleanTopic);
+  }
+  return (await fetchDirectCorsWikiLang("vi", cleanTopic)) || (await fetchDirectCorsWikiLang("en", cleanTopic));
+}
+
+async function fetchDirectCorsTranslate(rawQuery, tl) {
+  const cleanPhrase = String(rawQuery || "").replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
+  if (!cleanPhrase) return null;
+  const inputIsZh = /[\u4e00-\u9fff]/.test(cleanPhrase);
+  const targetLang = tl || (inputIsZh ? "vi" : "zh-CN");
+  const translated = await corsTranslateText(cleanPhrase, targetLang);
+  if (!translated) return null;
+  return {
+    status: "ok",
+    source: "translate-cors",
+    zh: inputIsZh && targetLang === "vi" ? cleanPhrase : translated,
+    vi: inputIsZh && targetLang === "vi" ? translated : cleanPhrase
+  };
 }
 
 async function fetchKnowledgeEndpoint(params) {
@@ -1388,24 +1614,27 @@ async function fetchKnowledgeEndpoint(params) {
   const isNative = proto === "capacitor:" || proto === "ionic:" || proto === "file:" || Boolean(isBrowser && window.Capacitor?.isNativePlatform?.());
   const customBase = isBrowser && typeof localStorage !== "undefined" ? (localStorage.getItem("chinese_ai_server_url") || "").replace(/\/+$/, "") : "";
 
-  if (isNative && !customBase) {
-    return params.type === "wiki" ? fetchDirectCorsWiki(params.q) : null;
-  }
-
-  const url = isNative
-    ? `${customBase}/api/knowledge?${qs}`
+  const primaryUrl = isNative
+    ? `${customBase || "https://chinese-ai-talk.vercel.app"}/api/knowledge?${qs}`
     : isBrowser && window.location?.origin?.startsWith("http")
       ? `/api/knowledge?${qs}`
       : `${(typeof process !== "undefined" && process.env?.CHINESE_AI_SERVER_URL) || "http://localhost:3000"}/api/knowledge?${qs}`;
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(3400) });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.status === "ok" && data.zh ? data : null;
+    const res = await fetch(primaryUrl, { signal: AbortSignal.timeout(3000) });
+    const ct = res.headers?.get?.("content-type") || "";
+    if (res.ok && (!ct || ct.includes("json"))) {
+      const data = await res.json();
+      if (data?.status === "ok" && data.zh) return data;
+    }
   } catch {
-    return null;
+    // Fall through to CORS direct Wikipedia / Translation below
   }
+
+  // Guaranteed browser / iOS Capacitor CORS fallback when /api/knowledge is unreachable or 404
+  return params.type === "translate"
+    ? fetchDirectCorsTranslate(params.q, params.tl)
+    : fetchDirectCorsWiki(params.q);
 }
 
 async function tryLiveKnowledgeUpgrade({ message, trace, fallbackReply }) {
@@ -1484,14 +1713,25 @@ function buildGeminiGenerationConfig(modelId, thinkingLevel = "low") {
  */
 function resolveProsodyForEmotion(emotionTag, fallbackProsody) {
   const map = {
+    crisis_support: { rateMultiplier: 0.88, pitchDeltaHz: -3 },
+    masked_pain: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
     heartbreak: { rateMultiplier: 0.9, pitchDeltaHz: -3 },
+    betrayal_letdown: { rateMultiplier: 0.92, pitchDeltaHz: -2 },
     grief_sad: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
+    guilt_regret: { rateMultiplier: 0.92, pitchDeltaHz: -2 },
+    shame_embarrassed: { rateMultiplier: 0.96, pitchDeltaHz: 0 },
+    jealousy_comparison: { rateMultiplier: 0.93, pitchDeltaHz: -1 },
+    fear_panic: { rateMultiplier: 0.9, pitchDeltaHz: -2 },
+    burnout_emptiness: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
     sad: { rateMultiplier: 0.91, pitchDeltaHz: -3 },
     anxious_stress: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
     stressed: { rateMultiplier: 0.93, pitchDeltaHz: -2 },
     angry_frustrated: { rateMultiplier: 0.95, pitchDeltaHz: -1 },
     exhausted: { rateMultiplier: 0.91, pitchDeltaHz: -2 },
     self_doubt: { rateMultiplier: 0.94, pitchDeltaHz: -1 },
+    relief_calm: { rateMultiplier: 0.97, pitchDeltaHz: 1 },
+    hopeful_excited: { rateMultiplier: 1.03, pitchDeltaHz: 2 },
+    gratitude_warmth: { rateMultiplier: 0.98, pitchDeltaHz: 1 },
     celebrating_joy: { rateMultiplier: 1.04, pitchDeltaHz: 2 },
     happy: { rateMultiplier: 1.04, pitchDeltaHz: 2 },
     playful_teasing: { rateMultiplier: 1.03, pitchDeltaHz: 2 },
@@ -1636,6 +1876,7 @@ function generateHumanLikeResponse({
     respondToFollowUp({ raw, lower, prevTopic, nameSuffixZh, nameSuffixVi }) ||
     (!isPersonalConversationalTurn(lower) && tryKnowledgeTreasuryResponse(raw, nameSuffixZh, nameSuffixVi)) ||
     matchDomainDialogue({ raw, lower, persona, personaInfo, hskLevel, nameSuffixZh, nameSuffixVi }) ||
+    tryDynamicContextFollowUp({ raw, lower, history, nameSuffixZh, nameSuffixVi }) ||
     tryDynamicYesNoQuestion(raw, lower, nameSuffixZh, nameSuffixVi);
 
   if (trace) {

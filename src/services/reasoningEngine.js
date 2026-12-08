@@ -370,6 +370,30 @@ export function tryIntelligentDecisionAdvisor({ raw, lower, emotionState, nameSu
     };
   }
 
+  // Saving vs spending / big purchase / money anxiety
+  if (hasTermSafe(lower, ["mua hay không", "tiết kiệm hay đầu tư", "nên mua", "có nên chi", "tiêu tiền", "买还是不买", "存钱"])) {
+    return {
+      zh: `遇到纠结要不要花钱的时候${nameSuffixZh}，给你一招超灵的“72小时冷静法”：先放进购物车等三天，如果三天后依然非它不可、且买完不会影响备用金，那就开心拿下；要是过两天兴趣淡了，刚好替自己省下一笔！你现在纠结想买或者想投资什么呀？`,
+      vi: `Khi phân vân chuyện chi tiêu hay mua món gì đó đắt tiền${nameSuffixVi}, mẹo cực nhạy là 'quy tắc 72 giờ': đừng chốt ngay lúc hứng, để yên đó 3 ngày. Nếu sau 3 ngày vẫn thấy thật sự cần và không chạm vào quỹ dự phòng 3 tháng sinh hoạt thì hãy mua; còn nguội bớt là bạn vừa tiết kiệm được khoản kha khá! Bạn đang cân nhắc món gì hay khoản đầu tư nào thế?`
+    };
+  }
+
+  // Should forgive / leave unhealthy relationship or friendship
+  if (hasTermSafe(lower, ["tha thứ", "bạn bè lợi dụng", "người yêu lạnh nhạt", "tiếp tục hay dừng", "chia tay hay", "原谅", "离开他", "离开她"])) {
+    return {
+      zh: `判断一段关系值不值得继续${nameSuffixZh}，就看一个最真实的指标：跟这个人在一起时，你是感到安心踏实多，还是反复内耗怀疑自己多？真正的在乎从来不是靠你单方面小心翼翼换来的。如果对方屡次踩底线还不反思，及时止损才是在保护你自己。目前这段关系最耗你心神的是哪件事？`,
+      vi: `Thước đo thật nhất để biết một mối quan hệ có nên giữ hay dừng lại${nameSuffixVi} là tự hỏi: Ở cạnh người này, phần lớn thời gian bạn thấy bình yên tin tưởng, hay luôn phải dè chừng, tổn thương và tự nghi ngờ giá trị bản thân? Một bên cứ vô tâm còn bạn cứ gồng chịu thì không thể bền lâu được. Hiện tại điều gì ở họ đang làm bạn mệt mỏi nhất?`
+    };
+  }
+
+  // How to communicate more confidently / overcome shyness
+  if (hasTermSafe(lower, ["tự tin hơn", "giao tiếp kém", "nói chuyện thu hút", "bắt chuyện", "hết ngại", "更自信", "怎么聊天"])) {
+    return {
+      zh: `提升自信和聊天魅力最快的方法其实不是“背满分话术”${nameSuffixZh}，而是记住两点：第一，把注意力从“别人怎么看我”转移到“我对眼前这个人很好奇”；第二，说话放慢半拍、结尾多接一句对方话里的关键词！你平常在熟人面前自在还是面对陌生人比较紧张？`,
+      vi: `Bí quyết giao tiếp tự tin và thu hút hơn không nằm ở việc nói hoa mỹ đâu${nameSuffixVi}, mà ở 2 mẹo tâm lý cực hiệu quả: (1) Chuyển sự tập trung từ 'người ta có đang đánh giá mình không' sang 'thực sự tò mò lắng nghe câu chuyện của đối phương'; (2) Giảm tốc độ nói xuống ~15% để giọng trầm chắc hơn và chủ động đặt câu hỏi mở. Thường bạn hay ngại khi gặp người lạ hay trước đám đông?`
+    };
+  }
+
   // Generic A vs B "nên A hay B" decision helper
   const shouldChoice = raw.match(/(?:có\s+)?nên\s+(.{2,30}?)\s+hay(?:\s+là)?\s+(.{2,30}?)(?:\s+(?:hơn|không|nhỉ|ta|ạ))?[?？]*$/i);
   if (shouldChoice?.[1] && shouldChoice?.[2]) {
@@ -391,13 +415,80 @@ export function tryIntelligentDecisionAdvisor({ raw, lower, emotionState, nameSu
 }
 
 /**
+ * Dynamically handle short replies anchored to whatever option / question the AI JUST asked on the previous turn.
+ */
+export function tryDynamicContextFollowUp({ raw, lower, history = [], nameSuffixZh, nameSuffixVi }) {
+  const lastAi = [...(history || [])].reverse().find((m) => m && m.role === "assistant" && (m.vi || m.zh));
+  if (!lastAi) return null;
+
+  const isBrandNewQuestion =
+    raw.includes("?") ||
+    raw.includes("？") ||
+    /(là gì|là ai|tại sao|vì sao|làm sao|như thế nào|bao nhiêu|ở đâu|什么|为什么|怎么|多少)/i.test(lower);
+  if (isBrandNewQuestion && raw.length > 10) return null;
+
+  const lastVi = String(lastAi.vi || "");
+  const lastQuestion = (lastVi.match(/[^.!?]*\?/) || [])[0] || "";
+  if (!lastQuestion || raw.length > 48) return null;
+
+  // Dynamic A vs B extraction from AI's previous Vietnamese question
+  const abMatch = lastQuestion.match(/(?:thích|chọn|nghiêng về|muốn|định|ở|dùng|cần)?\s+([^?,]{2,26}?)\s+hay\s+([^?]{2,26}?)\s*(?:hơn|nhỉ|nè|ạ|vậy|không)?\?$/i);
+  if (abMatch?.[1] && abMatch?.[2]) {
+    const stripVerb = (s) =>
+      s
+        .replace(/^(?:đọc|nghe|ăn|uống|xem|đi|chơi|làm|chọn|học|dùng|nói|ở|bạn|của)\s+/i, "")
+        .replace(/\s+(hơn|nào|nhỉ|nè|ạ|chưa)$/i, "")
+        .trim();
+    const cleanA = stripVerb(abMatch[1]);
+    const cleanB = stripVerb(abMatch[2]);
+    const coreA = cleanA.toLowerCase();
+    const coreB = cleanB.toLowerCase();
+    const pickedA = coreA.length >= 2 && (lower.includes(coreA) || (lower.length >= 3 && coreA.includes(lower)));
+    const pickedB = coreB.length >= 2 && (lower.includes(coreB) || (lower.length >= 3 && coreB.includes(lower)));
+    const pickedBoth = /(cả hai|cả 2|nào cũng|both|都可以|都喜欢)/i.test(lower);
+    if (pickedBoth) {
+      return {
+        zh: `哈哈，大人全都要最爽啦${nameSuffixZh}！两边各有各的魅力，交替体验才不会腻。那你平时偏爱从哪一边先开始？`,
+        vi: `Haha, chọn cả "${cleanA}" lẫn "${cleanB}" là chuẩn bài luôn${nameSuffixVi}! Mỗi thứ có một cái hay riêng tội gì phải bỏ bên nào. Thế bình thường bạn hay ưu tiên trải nghiệm bên nào trước?`
+      };
+    }
+    if (pickedA || pickedB) {
+      const chosen = pickedA ? cleanA : cleanB;
+      const skipped = pickedA ? cleanB : cleanA;
+      return {
+        zh: `果然很有眼光呀${nameSuffixZh}！听你这么一选，我也觉得比起另一边，你的选择真的更贴近生活体验呢！你最看重这边的哪一点呀？`,
+        vi: `Chuẩn gu luôn${nameSuffixVi}! Nghe bạn chọn "${chosen}" thay vì "${skipped}" là biết bạn ưu tiên trải nghiệm hợp ý mình nhất rồi. Điểm gì ở "${chosen}" khiến bạn ưng bụng nhất vậy?`
+      };
+    }
+  }
+
+  // Short yes/no confirmation replying directly to AI's previous question
+  const isYes = /^(có|đúng|đúng rồi|rồi|ok|oke|ừ|vâng|dạ|muốn|thử đi|được|nhất trí|好的|可以|行|想|要|是的|对|没错)[!.]*$/i.test(lower);
+  const isNo = /^(không|ko|chưa|thôi|không cần|không muốn|chẳng|chả|没|没有|不要|不用|不想|还没)[!.]*$/i.test(lower);
+  if (isYes || isNo) {
+    const topicSummary = lastQuestion.replace(/^[^:]*:\s*/, "").replace(/\?+$/, "").slice(0, 55);
+    return isYes
+      ? {
+          zh: `好呀${nameSuffixZh}！那咱们就顺着刚才聊的“${topicSummary ? "这个方向" : "这个点"}”继续往下走吧！你最想先聊具体哪一部分？`,
+          vi: `Oke luôn${nameSuffixVi}! Về câu hỏi vừa rồi ("${topicSummary}..."), mình bắt đầu đi sâu luôn nhé — bạn muốn kể hoặc thử cụ thể từ khúc nào trước nào?`
+        }
+      : {
+          zh: `没关系呀${nameSuffixZh}！每个人都有自己的节奏，不想勉强就换个让你更舒服的话题。你今天比较想聊轻松日常还是问点实用知识？`,
+          vi: `Không sao hết nè${nameSuffixVi}! Thoải mái theo nhịp của bạn thôi. Vậy bỏ qua phần vừa rồi, ngay lúc này bạn muốn hỏi kiến thức gì hay tán gẫu chuyện gì cho vui?`
+        };
+  }
+
+  return null;
+}
+
+/**
  * Extract clean core topic phrase from user message to ground offline open-domain reflection
  * (eliminates blind canned replies when no domain or online lookup applies).
  */
 function extractCoreTopicClause(raw) {
   let clean = String(raw || "")
     .replace(
-      /^(?:hôm nay tự nhiên|tự nhiên hôm nay|nói thật là|thật ra thì|thực ra|bạn ơi|này bạn|nghe bảo|cảm giác|hiện tại|mình thấy|tôi thấy|em thấy)\s+/i,
+      /^(?:hôm nay tự nhiên|tự nhiên hôm nay|nói thật là|thật ra thì|thực ra|bạn ơi|này bạn|nghe bảo|cảm giác|hiện tại|mình thấy|tôi thấy|em thấy|cho mình hỏi|xin hỏi)\s+/i,
       ""
     )
     .replace(/[?!？！.]+$/g, "")
@@ -421,8 +512,7 @@ function pickFreshFollowUp(memory, candidates = []) {
 }
 
 /**
- * Intelligent Context-Anchored Reflection when no narrow template matches (both offline & fallback).
- * Mirrors user's exact topic, emotion, memory & history continuity.
+ * Substantive, analytical domain-grounded response when no narrow rule matches (zero dumb dodges).
  */
 export function buildSmartOpenReflection({
   raw,
@@ -441,7 +531,6 @@ export function buildSmartOpenReflection({
   const hasPrevContext = Boolean(memory?.latestEvent) && (history || []).length >= 2;
   const hour = new Date().getHours();
 
-  // If user is continuing after a negative previous turn cleanly
   if (emotionState?.trajectory === "improving" && emotionState.prevUserCount > 0) {
     return {
       zh: `听你这么一说，感觉你整个人松快了好多呀${nameSuffixZh}！心态能慢慢稳住真的很棒。关于你刚刚提到的点，咱们接下来往哪方面顺着聊比较好？`,
@@ -449,7 +538,6 @@ export function buildSmartOpenReflection({
     };
   }
 
-  // Mild negative undertones (intensity 1)
   if (emotionState?.isNegative) {
     return {
       zh: `虽然你只说了短短几句，但我能感觉到这件事让你心里挺在意的${nameSuffixZh}。不用急着下结论，你最希望这件事最后怎么发展或怎么解决呢？`,
@@ -457,22 +545,43 @@ export function buildSmartOpenReflection({
     };
   }
 
-  // Questions ("tại sao", "làm sao", philosophical/opinion questions)
-  const isQuestion = raw.includes("?") || raw.includes("？") || /(tại sao|vì sao|làm sao|thế nào|nghĩ sao|quan điểm|什么|怎么|为什么)/i.test(lower);
+  // Substantive structured analysis for any remaining open "how / why / what / comparison" questions (never dodge!)
+  const isHowQuestion = /(làm sao|làm thế nào|cách nào|bí quyết|bằng cách nào|怎么才能|怎么做|如何)/i.test(lower);
+  const isWhyQuestion = /(tại sao|vì sao|nguyên nhân|do đâu|tại vì sao|为什么|为啥|怎么会)/i.test(lower);
+  const isWhatQuestion = /(là gì|nghĩa là|khái niệm|bản chất|thế nào là|是什么|怎么理解)/i.test(lower);
+  const isQuestion =
+    raw.includes("?") ||
+    raw.includes("？") ||
+    isHowQuestion ||
+    isWhyQuestion ||
+    isWhatQuestion ||
+    /(ai là|ở đâu|khi nào|bao nhiêu|nghĩ sao|quan điểm|什么|怎么|为什么)/i.test(lower);
+
   if (isQuestion) {
-    if (lower.includes("tại sao") || lower.includes("vì sao") || lower.includes("为什么")) {
+    if (isHowQuestion) {
       return {
-        zh: `你这个问题点得很准呀${nameSuffixZh}！很多看起来突然发生的事，背后其实都是习惯、沟通方式或者环境慢慢累积起来的结果。如果是你亲自遇到类似的情况，你觉得最关键的原因会是什么？`,
-        vi: `Bạn hỏi đúng điểm cốt lõi luôn đấy${nameSuffixVi}! Về chuyện ${viTopicLabel}, phần lớn những việc tưởng chừng bỗng nhiên xảy ra đều là kết quả tích tụ từ thói quen, cách giao tiếp hoặc hoàn cảnh trước đó. Theo góc nhìn của riêng bạn thì nguyên nhân lớn nhất nằm ở đâu?`
+        zh: `想把这件事做好其实可以分三步走${nameSuffixZh}：第一步先定一个今天就能做完的小动作，别贪大求全；第二步把最大的干扰因素隔开（哪怕只专注15分钟）；第三步做完立刻给自己一点小反馈。这三步里你觉得目前卡在哪一步最明显？`,
+        vi: `Để giải quyết chuyện ${viTopicLabel} hiệu quả nhất, bạn cứ đi đúng 3 bước thực tế${nameSuffixVi}: (1) Tách nhỏ vấn đề thành 1 việc làm gọn trong 15 phút đầu thay vì ôm hết cùng lúc; (2) Loại bỏ yếu tố gây xao nhãng hoặc áp lực lớn nhất ngay trước mắt; (3) Làm thử rồi điều chỉnh theo kết quả thật chứ đừng chờ hoàn hảo mới bắt đầu. Theo bạn bước nào đang vướng nhất hiện tại?`
+      };
+    }
+    if (isWhyQuestion) {
+      return {
+        zh: `说到背后的原因${nameSuffixZh}，大多数让人困惑的现象往往同时受两个因素推动：外在环境或客观条件的变化，加上人本身习惯、预期和认知角度的差异。抓准其中一个可控因素先改变，局面很快就会明朗！你最在意其中的哪一个层面？`,
+        vi: `Nói sâu về nguyên nhân của việc ${viTopicLabel}${nameSuffixVi}, phần lớn mọi hiện tượng trong đời sống hay tâm lý đều xuất phát từ hai lớp: (1) Tác động trực tiếp từ hoàn cảnh/cơ chế tự nhiên bên ngoài, và (2) Cách con người kỳ vọng, thích nghi hoặc phản ứng theo thói quen bên trong. Chỉ cần tách rõ hai phần này là nhìn thấu bản chất ngay! Bạn đang tìm hiểu góc độ thực tế hay khía cạnh tâm lý của vấn đề này?`
+      };
+    }
+    if (isWhatQuestion) {
+      return {
+        zh: `要想抓准这个概念的核心${nameSuffixZh}，可以把它拆成两半看：它本身起什么实际作用（解决了什么需求），以及放在不同生活场景里表现有什么区别。如果你需要更精确的百科词条或外语对照，把核心词发给我还能帮你立刻深入查哦！你是在学习、工作还是日常聊天碰到这个词的？`,
+        vi: `Để hiểu đúng bản chất ${viTopicLabel}${nameSuffixVi}, cách rõ ràng nhất là nhìn vào hai điểm cốt lõi: mục đích thực tế của nó (nó giải quyết nhu cầu hay quy luật gì) và hoàn cảnh sử dụng thực tế ra sao. Nếu đây là một thuật ngữ chuyên ngành hoặc tên riêng cụ thể, bạn thử gõ gọn từ khóa chính (1–4 từ) để mình tra thẳng bách khoa toàn thư song ngữ cho bạn nhé! Bạn đang cần tra để học, làm việc hay tìm hiểu thêm?`
       };
     }
     return {
-      zh: `这个问题很有思考价值哦${nameSuffixZh}！其实很多事并没有唯一死板的答案，重点在于当下哪条路最贴合你的真实感受和节奏。换作你自己的想法，你目前更认可哪种说法？`,
-      vi: `Câu hỏi về ${viTopicLabel} đáng suy ngẫm ghê${nameSuffixVi}! Thực ra không có một đáp án khuôn mẫu cho mọi hoàn cảnh, quan trọng là hướng nào hợp nhất với nhịp sống và ưu tiên của bạn lúc này. Riêng bạn đang nghiêng về cách nhìn nào hơn?`
+      zh: `这个问题切入点很有意思${nameSuffixZh}！站在理性和实用角度看，我们可以先看客观事实和利弊后果，再结合你当下的真实精力和资源做权衡，这样既不容易冲动也不会白白错失机会。关于这件事，你最想听具体哪方面的分析？`,
+      vi: `Câu hỏi về ${viTopicLabel} hay đấy${nameSuffixVi}! Nhìn tổng quan thực tế, bất kỳ quyết định hay chủ đề nào cũng cân bằng trên 2 trục: giá trị thực tiễn lâu dài mang lại (lợi ích thật) và chi phí thời gian/tâm sức bạn phải bỏ ra ngay bây giờ. Để mình phân tích trúng phóc nhất, bạn đang quan tâm khía cạnh thực hành, kiến thức hay góc nhìn cuộc sống của chuyện này?`
     };
   }
 
-  // Rich reflection for Chinese statements (practice praise + natural reply anchored to phrase)
   if (isHanziMsg) {
     const phrasePreview = raw.replace(/[。！？?!]+$/g, "").slice(0, 18);
     return {
@@ -481,7 +590,6 @@ export function buildSmartOpenReflection({
     };
   }
 
-  // Reflective statement mirroring user's exact topic + cross-turn memory hook
   const memoryHookVi = hasPrevContext && memory.job
     ? ` (nhất là với công việc ${memory.job} của bạn nữa)`
     : hour >= 22
